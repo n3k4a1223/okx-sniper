@@ -1,8 +1,9 @@
 const crypto = require("crypto");
+const os = require("os");
 const path = require("path");
 
-const HOST = process.env.HOST || (process.env.RAILWAY_ENVIRONMENT_ID || process.env.RENDER || process.env.FLY_APP_NAME ? "0.0.0.0" : "127.0.0.1");
-const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, "data");
+const HOST = process.env.HOST || (process.env.VERCEL || process.env.RAILWAY_ENVIRONMENT_ID || process.env.RENDER || process.env.FLY_APP_NAME ? "0.0.0.0" : "127.0.0.1");
+const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || (process.env.VERCEL ? path.join(os.tmpdir(), "okx-data") : path.join(__dirname, "data"));
 const COOKIE_NAME = "okx_session";
 
 function password() {

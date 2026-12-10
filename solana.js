@@ -2,6 +2,7 @@
 // Only used when LIVE_TRADING=true in .env AND live mode is switched on in the dashboard.
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { Connection, Keypair, PublicKey, VersionedTransaction, Transaction, TransactionInstruction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } = require("@solana/web3.js");
 
@@ -11,7 +12,7 @@ const SOL_FEE_RESERVE = 0.01; // SOL always kept for network fees
 
 // --- tiny .env reader (no extra package) ---
 function envFilePath() {
-  const dataDir = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  const dataDir = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || (process.env.VERCEL ? path.join(os.tmpdir(), "okx-data") : null);
   if (dataDir) {
     fs.mkdirSync(dataDir, { recursive: true });
     return path.join(dataDir, ".env");

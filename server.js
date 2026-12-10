@@ -487,7 +487,8 @@ function readBody(req) {
 function liveProblem() { const i = sol.info(); return i.available ? null : i.setupError || "جزدان ئامادە نییە"; }
 function slim(t) { const { hist, ...rest } = t; return { ...rest, hist: hist.length > 120 ? hist.filter((_, i) => i % 3 === 0) : hist }; }
 
-const server = http.createServer(async (req, res) => {
+const requestHandler = async (req, res) => {
+  await ensureStarted();
   const url = new URL(req.url, "http://localhost");
   const p = url.pathname;
   if (await handleHttpSecurity(req, res, p, readBody, json)) return;
@@ -577,13 +578,17 @@ const server = http.createServer(async (req, res) => {
   const file = p === "/" ? "index.html" : p.replace(/^\/+/, "");
   const full = path.join(__dirname, "public", path.normalize(file));
   if (!full.startsWith(path.join(__dirname, "public"))) { res.writeHead(403); return res.end(); }
-  fs.readFile(full, (err, buf) => {
-    if (err) { res.writeHead(404); return res.end("Not found"); }
+  try {
+    const buf = await fs.promises.readFile(full);
     const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
     res.writeHead(200, { "Content-Type": types[path.extname(full)] || "application/octet-stream" });
     res.end(buf);
-  });
-});
+  } catch {
+    res.writeHead(404);
+    res.end("Not found");
+  }
+};
+const server = http.createServer(requestHandler);
 
 // An error inside a library (e.g. a 429 from the Solana RPC while confirming a transaction) must never
 // stop the bot: open positions would be left without anyone watching them.
@@ -596,11 +601,26 @@ process.on("uncaughtException", (e) => {
   state.lastError = errText(e);
 });
 
-Promise.all([sol.init(), gmgn.init()]).then(() => {
-  server.listen(PORT, HOST, () => {
-    console.log(`Sniper dashboard: http://${HOST}:${PORT}`);
-    console.log(sol.available() ? `Live wallet: ${sol.info().address}` : `Live trading off: ${sol.info().setupError}`);
-    console.log(gmgn.info().available ? "GMGN stats: on" : `GMGN stats off: ${gmgn.info().setupError}`);
-    connectFeed(); tick(); slowLoop(); fastLoop();
+let startPromise = null;
+function ensureStarted() {
+  if (!startPromise) {
+    startPromise = Promise.all([sol.init(), gmgn.init()]).then(() => {
+      connectFeed(); tick(); slowLoop(); fastLoop();
+    });
+  }
+  return startPromise;
+}
+
+if (require.main === module) {
+  Promise.all([sol.init(), gmgn.init()]).then(() => {
+    startPromise = Promise.resolve();
+    server.listen(PORT, HOST, () => {
+      console.log(`Sniper dashboard: http://${HOST}:${PORT}`);
+      console.log(sol.available() ? `Live wallet: ${sol.info().address}` : `Live trading off: ${sol.info().setupError}`);
+      console.log(gmgn.info().available ? "GMGN stats: on" : `GMGN stats off: ${gmgn.info().setupError}`);
+      connectFeed(); tick(); slowLoop(); fastLoop();
+    });
   });
-});
+}
+
+module.exports = requestHandler;
