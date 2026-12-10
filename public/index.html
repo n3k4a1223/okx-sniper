@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sniper ی کۆینە نوێکان — داشبۆرد</title>
+<style>
+  :root { --bg:#0b0f17; --panel:#121826; --panel2:#182033; --border:#232c42; --text:#e6ebf5; --muted:#8b95ad;
+          --green:#22c58b; --red:#f0506e; --accent:#7c6cff; --gold:#f5b84a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background: radial-gradient(1200px 600px at 80% -10%, #1d1b4a55, transparent), var(--bg); color:var(--text); font-family:"Segoe UI",Tahoma,sans-serif; }
+  .wrap { max-width:1400px; margin:0 auto; padding:22px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .logo { width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,var(--gold),var(--red)); display:grid; place-items:center; font-weight:800; font-size:20px; }
+  h1 { margin:0; font-size:22px; } .sub { color:var(--muted); font-size:12.5px; margin-top:2px; }
+  .pill { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; background:var(--panel2); border:1px solid var(--border); font-size:12.5px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .dot.on { background:var(--green); box-shadow:0 0 10px var(--green); animation:pulse 1.4s infinite; }
+  .dot.bad { background:var(--red); }
+  @keyframes pulse { 50% { opacity:.4; } }
+  button { border:0; border-radius:10px; padding:10px 18px; font-weight:600; cursor:pointer; color:#fff; font-family:inherit; }
+  .b-start{background:var(--green);} .b-stop{background:var(--red);} .b-ghost{background:var(--panel2);border:1px solid var(--border);color:var(--text);}
+  .b-sm { padding:4px 10px; font-size:12px; border-radius:7px; } button:hover { filter:brightness(1.1); }
+  .b-live { background:#3a1d26; border:1px solid var(--red); color:#ffb3c1; } .b-live.on { background:var(--red); color:#fff; animation:pulse 1.6s infinite; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:14px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; }
+  .card .k { color:var(--muted); font-size:12px; } .card .v { font-size:21px; font-weight:700; margin-top:5px; direction:ltr; text-align:right; }
+  .card .s { font-size:11.5px; margin-top:4px; color:var(--muted); }
+  .up { color:var(--green) !important; } .down { color:var(--red) !important; }
+  .grid { display:grid; grid-template-columns:1fr 330px; gap:14px; } @media (max-width:1100px){ .grid{grid-template-columns:1fr;} }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; }
+  .panel h2 { margin:0 0 10px; font-size:15px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  canvas { width:100%; height:260px; display:block; }
+  #chart { cursor:crosshair; height:240px; }
+  .cx-head { padding:2px 2px 6px; text-align:left; }
+  .cx-value { font-size:34px; font-weight:700; letter-spacing:-.5px; line-height:1.15; }
+  .cx-sub { margin-top:4px; font-size:13.5px; display:flex; gap:10px; align-items:center; }
+  .cx-chg { font-weight:600; padding:2px 8px; border-radius:7px; }
+  .cx-chg.up { color:var(--green); background:rgba(34,197,139,.12); } .cx-chg.down { color:var(--red); background:rgba(240,80,110,.12); }
+  .cx-time { color:var(--muted); direction:rtl; unicode-bidi:isolate; }
+  .cx-range { display:flex; gap:6px; justify-content:center; margin:10px 0 4px; direction:ltr; }
+  .cx-range button { direction:rtl; unicode-bidi:isolate; background:transparent; color:var(--muted); padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }
+  .cx-range button:hover { background:var(--panel2); color:var(--text); }
+  .cx-info { margin-top:12px; border-top:1px solid var(--border); padding-top:12px; }
+  .cx-res { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .cx-res b { font-size:22px; } .cx-res .why { color:var(--muted); font-size:12.5px; direction:ltr; }
+  .cx-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+  .cx-cell { background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:8px 10px; }
+  .cx-cell .k { font-size:11.5px; color:var(--muted); } .cx-cell .v { font-size:14.5px; font-weight:600; margin-top:2px; direction:ltr; text-align:right; }
+  .cx-cell .v small { color:var(--muted); font-weight:400; font-size:11.5px; }
+  .cx-sec { font-size:12px; color:var(--muted); margin:12px 0 6px; font-weight:600; }
+  .cx-links { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:12.5px; direction:ltr; }
+  .cx-links a, .cx-links button { background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:4px 10px; color:var(--text); text-decoration:none; font-size:12px; font-weight:500; }
+  td.spark { padding:3px 6px; width:132px; } td.spark svg { display:block; } td.spark .na { color:var(--muted); font-size:11px; }
+  tr.trade { cursor:pointer; } tr.trade:hover td { background:var(--panel2); } tr.trade.sel td { background:#1d2540; }
+  .cx-range button.on { background:var(--panel2); color:var(--text); box-shadow:inset 0 0 0 1px var(--border); }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { padding:7px 7px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:11.5px; } .ltr { direction:ltr; text-align:right; }
+  tr.row { cursor:pointer; } tr.row:hover { background:#ffffff06; } tr.sel { background:#7c6cff1c !important; }
+  .tag { padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; }
+  .t-watch{background:#f5b84a22;color:var(--gold);} .t-rej{background:#8b95ad1f;color:var(--muted);} .t-buy,.t-BUY{background:#22c58b22;color:var(--green);}
+  .t-sold,.t-SELL{background:#f0506e22;color:var(--red);} .t-LIVE{background:var(--red);color:#fff;margin-left:4px;}
+  .gm { font-size:10.5px; padding:1px 6px; border-radius:5px; background:#22c58b1a; color:var(--green); border:1px solid #22c58b44; margin-right:4px; }
+  .pf { font-size:10.5px; padding:1px 6px; border-radius:5px; background:#7c6cff1a; color:var(--accent); border:1px solid #7c6cff44; }
+  .why { color:var(--muted); font-size:11px; max-width:220px; overflow:hidden; text-overflow:ellipsis; display:inline-block; vertical-align:middle; }
+  .err { background:#f0506e1a; border:1px solid #f0506e55; color:#ffb3c1; padding:9px 13px; border-radius:10px; margin-bottom:12px; display:none; font-size:13px; }
+  .warn { background:#f5b84a14; border:1px solid #f5b84a44; color:#f7d08a; padding:9px 13px; border-radius:10px; margin-bottom:12px; font-size:13px; line-height:1.7; }
+  .warn.live { background:#f0506e22; border-color:var(--red); color:#ffd0d8; font-weight:600; }
+  .live-row { display:flex; gap:18px; align-items:center; flex-wrap:wrap; } .live-row > div { flex:1; min-width:160px; }
+  .live-row .k { color:var(--muted); font-size:12px; } .v-sm { font-size:14px; font-weight:600; margin-top:3px; }
+  label { display:block; font-size:11.5px; color:var(--muted); margin:8px 0 3px; }
+  input { width:100%; padding:7px 9px; border-radius:8px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-family:inherit; direction:ltr; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; } .sect { font-size:13px; font-weight:700; margin:14px 0 0; color:var(--accent); }
+  .hint { font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.8; }
+  .empty { color:var(--muted); text-align:center; padding:20px; white-space:normal; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  .stats { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .stats span { background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:2px 7px; font-size:11px; direction:ltr; }
+  .bar { height:5px; background:var(--panel2); border-radius:3px; overflow:hidden; margin-top:4px; width:70px; display:inline-block; vertical-align:middle; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">⚡</div>
+      <div>
+        <h1>Sniper ی کۆینە نوێکانی pump.fun</h1>
+        <div class="sub">کۆینی تازە لە یەکەم چرکەدا · momentum · فرۆشتنی خێرا · هەمان کۆینەکانی GMGN «New»</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span class="pill"><span class="dot" id="feedDot"></span><span id="feedTxt">Feed</span></span>
+      <span class="pill"><span class="dot" id="gmDot"></span><span id="gmTxt">GMGN</span></span>
+      <span class="pill"><span class="dot" id="dot"></span><span id="statusTxt">وەستاوە</span></span>
+      <button class="b-start" id="startBtn">▶ دەستپێکردن</button>
+      <button class="b-stop" id="stopBtn">■ وەستاندن</button>
+      <button class="b-ghost" id="resetBtn">↺ ڕیسێت</button>
+    </div>
+  </header>
+
+  <div class="warn" id="modeBanner"></div>
+  <div class="err" id="err"></div>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="live-row">
+      <div><div class="k">جزدانی Solana</div><div class="v-sm ltr" id="wAddr">—</div></div>
+      <div><div class="k">باڵانسی ڕاستەقینە</div><div class="v-sm ltr" id="wBal">—</div></div>
+      <button id="reclaimBtn" class="b-ghost b-sm" title="ئەو token account ـانەی بەتاڵن دادەخات و rent ـەکەیان (~0.002 SOL بۆ هەر یەک) دەگەڕێنێتەوە بۆ جزدانەکەت">♻️ گەڕاندنەوەی rent</button>
+      <button id="liveBtn" class="b-live">🔴 چالاککردنی Live</button>
+    </div>
+    <div class="hint" id="liveHint" style="margin-top:4px"></div>
+    <details id="keyBox" style="margin-top:10px">
+      <summary style="cursor:pointer;color:var(--muted)">🔑 کلیلی جزدان (بۆ مامەڵەی ڕاستەقینە)</summary>
+      <form id="keyForm" autocomplete="off" style="display:grid;gap:8px;margin-top:10px">
+        <div><label>Private key ی جزدانی Solana</label>
+          <input name="privateKey" type="password" autocomplete="new-password" spellcheck="false" placeholder="base58 یان [1,2,3,...]" class="ltr" style="width:100%" /></div>
+        <div><label>RPC URL (ئارەزوومەندانە — بۆ خێرایی، بۆ نموونە Helius) · <span id="rpcState"></span> — دەتوانیت تەنها ئەمە پڕ بکەیتەوە بەبێ کلیل</label>
+          <input name="rpcUrl" type="url" spellcheck="false" placeholder="https://..." class="ltr" style="width:100%" /></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="b-start b-sm">پاشەکەوتکردنی کلیل</button>
+          <button type="button" id="keyRemove" class="b-stop b-sm">سڕینەوەی کلیل</button>
+        </div>
+        <div class="hint">⚠️ تەنها جزدانێکی <b>نوێ</b> بەکاربهێنە کە پارەیەکی کەمی تێدایە — هەرگیز جزدانی سەرەکیت. کلیلەکە تەنها لە فایلی <code>.env</code> لەسەر ئەم کۆمپیوتەرە پاشەکەوت دەکرێت و هەرگیز نیشان نادرێتەوە. دوای پاشەکەوتکردن، Live هێشتا کوژاوەیە تا خۆت دوگمەی Live دابگریت. ستراتیژی بۆت ناگۆڕێت.</div>
+      </form>
+    </details>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="k">کۆی بەها (Paper)</div><div class="v" id="equity">—</div><div class="s ltr" id="ret">—</div></div>
+    <div class="card"><div class="k">USDT ی بەردەست</div><div class="v" id="solBal">—</div><div class="s" id="posCount">—</div></div>
+    <div class="card"><div class="k">قازانج / زیان</div><div class="v" id="pnl">—</div><div class="s ltr" id="wins">—</div></div>
+    <div class="card"><div class="k">کۆینی نوێ بینراو</div><div class="v" id="seen">—</div><div class="s" id="rate">—</div></div>
+    <div class="card"><div class="k">زۆرترین هۆکاری ڕەتکردنەوە</div><div class="s" id="rejects" style="font-size:12px;line-height:1.7;color:var(--text)">—</div></div>
+  </div>
+
+  <div class="grid">
+    <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+      <div class="panel">
+        <h2>پۆزیشنە کراوەکان</h2>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>کۆین</th><th>کات</th><th>USDT</th><th>قازانج</th><th>لووتکە</th><th>MCap</th><th></th></tr></thead>
+          <tbody id="open"></tbody></table></div>
+      </div>
+
+      <div class="panel">
+        <h2><span><span id="chartSym">—</span></span><span class="sub" id="chartStats"></span></h2>
+        <div class="cx-head">
+          <div class="cx-value ltr" id="cxValue">—</div>
+          <div class="cx-sub ltr"><span class="cx-chg" id="cxChange"></span> <span class="cx-time" id="cxTime"></span></div>
+        </div>
+        <canvas id="chart"></canvas>
+        <div class="cx-range" id="cxRange">
+          <button data-r="30000">30چ</button><button data-r="60000">1خ</button><button data-r="300000">5خ</button><button data-r="0" class="on">هەموو</button>
+        </div>
+        <div id="cxInfo"></div>
+        <div class="stats" id="gmgnStats"></div>
+      </div>
+
+      <div class="panel">
+        <h2>کۆینە نوێکان (ڕاستەوخۆ) <span class="sub">کلیک بکە بۆ چارت</span></h2>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>کۆین</th><th>تەمەن</th><th>MCap</th><th>گۆڕان</th><th>پارەی هاتوو</th><th>Dev</th><th>دۆخ</th></tr></thead>
+          <tbody id="feed"></tbody></table></div>
+      </div>
+
+      <div class="panel">
+        <h2>مامەڵەکان <span class="sub" id="tcount"></span></h2>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>کات</th><th>کۆین</th><th>چارت</th><th>جۆر</th><th>USDT</th><th>قازانج ($)</th><th>هۆکار</th></tr></thead>
+          <tbody id="trades"></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>ڕێکخستنەکان</h2>
+      <form id="settings">
+        <div class="sect">⚡ کڕین</div>
+        <div class="row2">
+          <div><label>کڕینی دەستبەجێ (1=بەڵێ)</label><input name="instantBuy" type="number" min="0" max="1" /></div>
+          <div><label>چاوەڕێی یەکەم کڕیار بکە (1=بەڵێ)</label><input name="waitFirstBuyer" type="number" min="0" max="1" /></div>
+          <div><label>کەمترین کڕینی یەکەم کڕیار ($)</label><input name="firstBuyerMinSol" type="number" step="any" data-usd /></div>
+          <div><label>چاوەڕێی کڕیار تا چەند چرکە</label><input name="firstBuyerMaxSec" type="number" /></div>
+          <div><label>زۆرترین بەرزبوونەوە پێش کڕین %</label><input name="firstBuyerMaxRisePct" type="number" /></div>
+          <div><label>کڕین تا چەند چرکە دوای دروستبوون</label><input name="maxEntryAgeSec" type="number" /></div>
+          <div><label>کەمترین تەمەن پێش کڕین (چرکە)</label><input name="minEntryAgeSec" type="number" /></div>
+          <div><label>کەمترین شەپۆلی کڕین</label><input name="minBuyWaves" type="number" /></div>
+          <div><label>بەرزبوونەوە لە ١٠ چرکەی دوایی %</label><input name="minRise10sPct" type="number" step="0.5" /></div>
+          <div><label>زۆرترین کڕینی Dev %</label><input name="maxDevBuyPct" type="number" step="0.5" /></div>
+          <div><label>کەمترین کڕینی Dev %</label><input name="minDevBuyPct" type="number" step="0.1" /></div>
+          <div><label>کەمترین پارەی هاتوو ($)</label><input name="minInflowSol" type="number" step="any" data-usd /></div>
+          <div><label>کەمترین بەرزبوونەوە %</label><input name="minRisePct" type="number" /></div>
+          <div><label>زۆرترین بەرزبوونەوە %</label><input name="maxRisePct" type="number" /></div>
+          <div><label>زۆرترین دابەزین لە لووتکە %</label><input name="maxDropFromPeakPct" type="number" /></div>
+          <div><label>ناوی دووبارە ڕەت بکەرەوە (1/0)</label><input name="skipDuplicateNames" type="number" min="0" max="1" /></div>
+          <div><label>Dev ی دووبارە ڕەت بکەرەوە (1/0)</label><input name="skipSerialDevs" type="number" min="0" max="1" /></div>
+          <div><label>کەمترین MCap ($)</label><input name="minMcapSol" type="number" step="any" data-usd /></div>
+          <div><label>زۆرترین MCap ($)</label><input name="maxMcapSol" type="number" step="any" data-usd /></div>
+          <div><label>GMGN: زۆرترین Rug ratio</label><input name="maxRugRatio" type="number" step="0.05" /></div>
+          <div><label>زۆرترین % ی یەک wallet</label><input name="maxOneHolderPct" type="number" step="0.5" /></div>
+          <div><label>زۆرترین % ی Top 10</label><input name="maxTop10HolderPct" type="number" /></div>
+        </div>
+        <div class="sect">💸 فرۆشتن</div>
+        <div class="row2">
+          <div><label>Take Profit %</label><input name="takeProfitPct" type="number" /></div>
+          <div><label>Stop Loss %</label><input name="stopLossPct" type="number" /></div>
+          <div><label>Trailing دەستپێدەکات لە +%</label><input name="trailStartPct" type="number" /></div>
+          <div><label>Trailing: دابەزین لە لووتکە %</label><input name="trailPct" type="number" /></div>
+          <div><label>زۆرترین ماوەی هەڵگرتن (چرکە)</label><input name="maxHoldSec" type="number" /></div>
+          <div><label>فرۆشتن ئەگەر لووتکەی نوێ نەبوو (چرکە)</label><input name="stallSec" type="number" /></div>
+          <div><label>قازانج قفڵ بکە لە +%</label><input name="lockProfitPct" type="number" /></div>
+          <div><label>…ئەگەر چەند چرکە لووتکەی نوێ نەبوو</label><input name="profitStallSec" type="number" /></div>
+          <div><label>فرۆشتن ئەگەر کڕیار نەهات (چرکە)</label><input name="deadSec" type="number" /></div>
+          <div><label>پاراستنی قازانج: دوای +%</label><input name="floorStartPct" type="number" /></div>
+          <div><label>…نەهێڵە بکەوێتە خوار +%</label><input name="floorPct" type="number" /></div>
+          <div><label>پشکنینی پۆزیشن هەر (ms)</label><input name="fastPollMs" type="number" step="50" /></div>
+        </div>
+        <div class="sect">💰 پارە</div>
+        <div class="row2">
+          <div><label>بڕی هەر کڕینێک ($)</label><input name="tradeSol" type="number" step="any" data-usd /><div class="hint" id="feeHint"></div></div>
+          <div><label>زۆرترین پۆزیشن</label><input name="maxPositions" type="number" min="1" /></div>
+          <div><label>باڵانسی Paper ($)</label><input name="startSol" type="number" step="any" data-usd /></div>
+          <div><label>Paper: Fee+Slippage % (هەر لایەک)</label><input name="feePct" type="number" step="0.5" /></div>
+          <div><label>🔴 Live: Slippage %</label><input name="slippagePct" type="number" /></div>
+          <div><label>🔴 Live: Priority fee ($)</label><input name="priorityFeeSol" type="number" step="any" data-usd /></div>
+          <div><label>🔴 Live: زۆرترین fee بۆ هەر لایەک (کڕین یان فرۆشتن) %</label><input name="maxFeePct" type="number" step="0.1" /></div>
+        </div>
+        <button type="submit" class="b-start" style="width:100%;margin-top:12px;background:var(--accent)">پاشەکەوتکردن</button>
+      </form>
+      <div class="hint">
+        <b>چۆن کار دەکات؟</b><br/>
+        ١. هەر کۆینێکی نوێ لە pump.fun دروست بێت، لە یەکەم چرکەدا دەیبینێت (PumpPortal).<br/>
+        ٢. نرخ ڕاستەوخۆ لە bonding curve ی کۆینەکە دەخوێنێتەوە، هەر ١.٥ چرکە.<br/>
+        ٣. <span class="up">دەکڕێت</span> کاتێک: Dev کەمی کڕیوە، <b>چەندین کڕینی جیاواز</b> هاتووە (نەک یەک کڕینی گەورە)، و نرخ <b>هێشتا</b> بەرز دەبێتەوە. هەرگیز لە چەند چرکەی یەکەمدا لەسەر یەک کڕین ناکڕێت. ئەگەر GMGN key هەبێت، honeypot و rug ratio ش دەپشکنێت.<br/>
+        ٤. <span class="down">دەفرۆشێت</span> بە: Take Profit، Trailing stop، Stop Loss، یان <b>یەکسەر</b> ئەگەر ٣٠ چرکە لووتکەی نوێ نەبوو (نەک چاوەڕێی دابەزینی هێواش).<br/>
+        ⚠️ زۆربەی کۆینی نوێ لە چەند خولەکێکدا بەرەو سفر دەچن. هیچ بۆتێک قازانجی خێرا گەرەنتی ناکات.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fx = (n, d = 0) => n == null || isNaN(n) ? "—" : Number(n).toFixed(d); // never crash on a missing number
+const fS = (n, d = 3) => n == null || isNaN(n) ? "—" : `${Number(n).toFixed(d)} SOL`;
+let SOLUSD = null;
+// SOL → USDT; rate = SOL price at trade time if known, else the current one
+const fU = (n, rate, d = 2) => { const r = rate || SOLUSD; return n == null || isNaN(n) || !r ? "—" : `$${(Number(n) * r).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`; };
+const fUs = (n, rate, d = 2) => n == null || isNaN(n) ? "—" : (n >= 0 ? "+" : "-") + fU(Math.abs(n), rate, d);
+const pct = (v, d = 0) => v == null || isNaN(v) ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(d)}%`;
+const sign = (el, v) => { el.classList.toggle("up", v > 0); el.classList.toggle("down", v < 0); };
+const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? `${s.toFixed(0)}چ` : s < 3600 ? `${(s / 60).toFixed(1)}خ` : `${(s / 3600).toFixed(1)}ک`; };
+const gmgn = (m) => `https://gmgn.ai/sol/token/${encodeURIComponent(m)}`;
+const pump = (m) => `https://pump.fun/coin/${encodeURIComponent(m)}`;
+let last = null, selected = null, formLoaded = false;
+
+async function api(p, body) {
+  const r = await fetch(p, body !== undefined ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  if (r.status === 401) { location.reload(); return { error: "401" }; }
+  try { return await r.json(); }
+  catch { return { error: r.status === 404 ? "سێرڤەر کۆنە — سێرڤەر ڕیستارت بکە (node server.js) تا ئەم بەشە کار بکات" : `هەڵەی سێرڤەر (${r.status})` }; }
+}
+async function refresh() { try { last = await api("/api/state"); render(last); } catch { $("err").style.display = "block"; $("err").textContent = "پەیوەندی بە سێرڤەرەوە نییە"; } }
+
+function coinCell(t) {
+  return `<b>${esc(t.symbol)}</b> <a class="gm" href="${gmgn(t.mint)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">GMGN</a><a class="pf" href="${pump(t.mint)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">pump</a>`;
+}
+
+function render(s) {
+  const st = s.settings;
+  SOLUSD = s.solUsd;
+  $("dot").className = "dot" + (s.running ? " on" : ""); $("statusTxt").textContent = s.running ? "کار دەکات" : "وەستاوە";
+  $("feedDot").className = "dot" + (s.feed === "connected" ? " on" : " bad"); $("feedTxt").textContent = "Feed: " + s.feed;
+  $("gmDot").className = "dot" + (s.gmgnInfo.available ? " on" : ""); $("gmTxt").textContent = s.gmgnInfo.available ? "GMGN: چالاک" : "GMGN: key نییە";
+  $("gmTxt").title = s.gmgnInfo.setupError || "";
+  $("err").style.display = s.lastError ? "block" : "none"; $("err").textContent = s.lastError ? "هەڵە: " + s.lastError : "";
+
+  const L = s.liveInfo;
+  $("modeBanner").className = "warn" + (s.liveMode ? " live" : "");
+  $("modeBanner").innerHTML = s.liveMode
+    ? `🔴 <b>LIVE</b> — بۆت بە SOL ی ڕاستەقینە لە جزدانەکەت کۆینی نوێ دەکڕێت (${st.tradeSol} SOL بۆ هەر کڕینێک، زۆرترین ${st.maxPositions} پۆزیشن).`
+    : `⚠️ <b>Paper Trading</b> — پارەی ڕاستەقینە بەکار نایەت، بەڵام کۆین و نرخەکان ڕاستەقینەن. کۆینی تازەی pump.fun زۆر مەترسیدارن؛ زۆربەیان لە چەند خولەکێکدا ڕووخێنراون (rug).`;
+  $("wAddr").innerHTML = L.address ? `<a href="https://solscan.io/account/${esc(L.address)}" target="_blank" rel="noopener">${esc(L.address.slice(0, 6))}…${esc(L.address.slice(-6))}</a>` : "ئامادە نییە";
+  $("wBal").textContent = s.wallet ? fS(s.wallet.sol, 4) : "—";
+  const lb = $("liveBtn"); lb.classList.toggle("on", s.liveMode); lb.textContent = s.liveMode ? "■ وەستاندنی Live" : "🔴 چالاککردنی Live";
+  lb.disabled = !s.liveMode && !!L.problem; lb.style.opacity = lb.disabled ? .45 : 1;
+  $("liveHint").innerHTML = L.problem && !s.liveMode ? `بۆ مامەڵەی ڕاستەقینە: ${esc(L.problem)} — لە خوارەوە «🔑 کلیلی جزدان» بکەرەوە.` : "";
+  $("keyRemove").style.display = L.address ? "" : "none";
+  $("reclaimBtn").style.display = L.address ? "" : "none";
+  { // live fee on ONE side: pump.fun 1.25% + PumpPortal 0.5% + priority fee as % of the trade
+    const net = st.priorityFeeSol + 0.000005, side = 1.75 + net / st.tradeSol * 100;
+    const minTrade = st.maxFeePct > 1.75 ? net / ((st.maxFeePct - 1.75) / 100) : Infinity;
+    $("feeHint").innerHTML = side > st.maxFeePct
+      ? `<span class="down">⚠️ Live: fee ی هەر لایەک ${side.toFixed(1)}٪ (زیاتر لە ${st.maxFeePct}٪) — بۆت ناکڕێت. ${isFinite(minTrade) ? `لانیکەم ${fU(minTrade)} دابنێ` : ""}</span>`
+      : `<span class="up">Live: fee ی هەر لایەک ~${side.toFixed(2)}٪ ✓</span>`;
+  }
+  $("rpcState").innerHTML = L.customRpc ? '<span class="up">ئێستا: RPC ی تایبەت ✓</span>' : '<span class="down">ئێستا: RPC ی گشتی (سنووردار)</span>';
+
+  const usd = (x) => ` · ${fS(x, 3)}`;
+  $("equity").textContent = fU(s.equity);
+  const r = (s.equity / st.startSol - 1) * 100; $("ret").textContent = pct(r, 2) + usd(s.equity); sign($("ret"), r);
+  $("solBal").textContent = fU(s.sol);
+  $("posCount").textContent = `${s.open.length} / ${st.maxPositions} پۆزیشنی کراوە`;
+  const sells = s.trades.filter((t) => t.side === "SELL" && !!t.live === s.liveMode);
+  const pnl = sells.reduce((a, t) => a + (Number(t.pnl) || 0), 0);
+  const pnlUsd = sells.reduce((a, t) => a + (Number(t.pnl) || 0) * (t.solUsd || s.solUsd || 0), 0);
+  $("pnl").textContent = s.solUsd ? `${pnlUsd >= 0 ? "+" : "-"}$${Math.abs(pnlUsd).toFixed(2)}` : "—"; sign($("pnl"), pnl);
+  const w = sells.filter((t) => t.pnl > 0).length;
+  $("wins").textContent = sells.length ? `Win ${w}/${sells.length} (${(w / sells.length * 100).toFixed(0)}%)${usd(pnl)}` : "هێشتا فرۆشتن نییە";
+  const mins = Math.max(1, (Date.now() - s.stats.since) / 60000);
+  $("seen").textContent = s.stats.seen.toLocaleString();
+  $("rate").textContent = `${(s.stats.seen / mins).toFixed(1)} لە خولەکێکدا · ${s.stats.bought} کڕدرا`;
+  $("rejects").innerHTML = Object.entries(s.stats.rejected).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${esc(k)}: <b>${v}</b>`).join("<br>") || "—";
+
+  const all = [...s.open, ...s.tokens.filter((t) => !t.position)];
+  if (!selected || (!all.find((t) => t.mint === selected) && !chartCache.has(selected))) selected = (s.open[0] || s.tokens.find((t) => t.status === "watching") || s.tokens[0] || {}).mint;
+
+  $("open").innerHTML = s.open.length ? s.open.map((t) => {
+    const p = t.position, peak = (p.peak / p.entry - 1) * 100;
+    return `<tr class="row ${t.mint === selected ? "sel" : ""}" data-mint="${esc(t.mint)}"><td>${p.live ? '<span class="tag t-LIVE">LIVE</span>' : ""}${coinCell(t)}</td>
+      <td>${ago(p.t)}</td><td class="ltr">${fU(p.cost)}</td><td class="ltr ${p.gain > 0 ? "up" : p.gain < 0 ? "down" : ""}"><b>${pct(p.gain)}</b></td>
+      <td class="ltr">${pct(peak)}</td><td class="ltr">${fU(t.mcap, null, 0)}</td>
+      <td><button class="b-stop b-sm" data-sell="${esc(t.mint)}">فرۆشتن</button></td></tr>`;
+  }).join("") : `<tr><td colspan="7" class="empty">هیچ پۆزیشنێکی کراوە نییە</td></tr>`;
+
+  $("feed").innerHTML = s.tokens.length ? s.tokens.filter((t) => !t.position).slice(0, 30).map((t) => {
+    const tag = t.status === "watching" ? `<span class="tag t-watch">چاودێری</span>`
+      : t.status === "bought" ? `<span class="tag t-buy">کڕدرا</span>` : t.status === "sold" ? `<span class="tag t-sold">فرۆشرا</span>`
+      : `<span class="tag t-rej">ڕەتکرایەوە</span> <span class="why" title="${esc(t.why)}">${esc(t.why)}</span>`;
+    const inflowPct = Math.max(0, Math.min(100, (t.inflow / Math.max(st.minInflowSol, 0.1)) * 100));
+    return `<tr class="row ${t.mint === selected ? "sel" : ""}" data-mint="${esc(t.mint)}"><td>${coinCell(t)}</td><td>${ago(t.created)}</td>
+      <td class="ltr">${fU(t.mcap, null, 0)}</td><td class="ltr ${t.rise > 0 ? "up" : t.rise < 0 ? "down" : ""}">${pct(t.rise)}</td>
+      <td class="ltr">${fU(t.inflow, null, 0)} <span class="bar"><i style="width:${inflowPct}%"></i></span></td>
+      <td class="ltr ${t.devPct > st.maxDevBuyPct ? "down" : ""}">${fx(t.devPct, 1)}%</td><td>${tag}</td></tr>`;
+  }).join("") : `<tr><td colspan="7" class="empty">چاوەڕێی کۆینی نوێ...</td></tr>`;
+
+  $("tcount").textContent = s.trades.length ? `(${s.trades.length})` : "";
+  $("trades").innerHTML = s.trades.length ? s.trades.slice(0, 50).map((t) => `
+    <tr class="trade ${t.mint === selected ? "sel" : ""}" data-mint="${esc(t.mint)}" title="کلیک بکە بۆ چارت و زانیاری"><td class="ltr">${new Date(t.t).toLocaleTimeString("en-GB")}</td><td><b>${esc(t.symbol)}</b></td><td class="spark">${spark(t)}</td>
+    <td>${t.live ? '<span class="tag t-LIVE">LIVE</span>' : ""}<span class="tag t-${t.side}">${t.side === "BUY" ? "کڕین" : "فرۆشتن"}</span></td>
+    <td class="ltr" title="${fx(t.sol, 4)} SOL">${fU(t.sol, t.solUsd)}</td>
+    <td class="ltr ${t.pnl > 0 ? "up" : t.pnl < 0 ? "down" : ""}">${t.pnl == null ? "—" : fUs(t.pnl, t.solUsd)}</td>
+    <td style="font-size:11.5px;color:var(--muted);direction:ltr">${esc(t.reason)}${t.sig ? ` · <a href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">tx</a>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="empty">هێشتا هیچ مامەڵەیەک نەکراوە</td></tr>`;
+
+  if (!formLoaded && s.solUsd) {
+    const f = $("settings");
+    for (const [k, v] of Object.entries(st)) {
+      const el = f.elements[k]; if (!el) continue;
+      if (el.hasAttribute("data-usd")) { const u = v * s.solUsd; el.value = +u.toFixed(u < 1 ? 4 : 2); el.dataset.shown = el.value; el.title = `${v} SOL`; }
+      else { el.value = v; el.dataset.shown = el.value; }
+    }
+    formLoaded = true;
+  }
+  const liveTok = all.find((t) => t.mint === selected);
+  if (!liveTok && selected && !chartCache.has(selected)) loadChart(selected);
+  drawChart(s, liveTok || (chartCache.get(selected) || {}).token);
+}
+
+// ---- Phantom-style chart: big value + change on top, smooth line, soft gradient, no grid, hover crosshair ----
+let chartRange = 0, chartHover = null, chartCtx = null; // range in ms (0 = all)
+function smoothPath(ctx, P) { // straight segments: a sudden jump must look sudden (curves made one-tick dumps look like slow slides)
+  ctx.moveTo(P[0][0], P[0][1]);
+  for (let i = 1; i < P.length; i++) ctx.lineTo(P[i][0], P[i][1]);
+}
+// small chart in every row of the trades table: buy (green dot), sale (red dot), what happened after (faded)
+let sparks = {};
+async function loadSparks() { try { sparks = await api("/api/sparks"); } catch { /* keep old */ } }
+loadSparks(); setInterval(loadSparks, 5000);
+function spark(tr) {
+  const h = sparks[tr.mint];
+  if (!h || h.length < 2) return `<span class="na">چارت نییە</span>`;
+  const W = 120, H = 30, p = 3, t0 = h[0][0], t1 = h[h.length - 1][0];
+  let lo = Math.min(...h.map((x) => x[1])), hi = Math.max(...h.map((x) => x[1])); if (hi === lo) { hi *= 1.01; lo *= .99; }
+  const mine = last ? last.trades.filter((x) => x.mint === tr.mint) : [tr];
+  const buy = mine.filter((x) => x.side === "BUY").pop(), sell = mine.find((x) => x.side === "SELL");
+  // trades often last <1 s while "after the sale" is 2 min: give the trade itself 60% of the width
+  const split = sell && sell.t > t0 && sell.t < t1 ? sell.t : null, wIn = (W - 2 * p) * 0.6;
+  const X = (t) => !split ? p + (t - t0) / Math.max(1, t1 - t0) * (W - 2 * p)
+    : t <= split ? p + (t - t0) / Math.max(1, split - t0) * wIn
+    : p + wIn + (t - split) / Math.max(1, t1 - split) * (W - 2 * p - wIn);
+  const Y = (m) => p + (1 - (m - lo) / (hi - lo)) * (H - 2 * p);
+  const win = sell ? sell.pnl >= 0 : (h[h.length - 1][1] >= (buy ? buy.price * 1e9 : h[0][1]));
+  const col = win ? "#22c58b" : "#f0506e", cut = sell ? sell.t : t1;
+  const pts = (arr) => arr.map((x) => `${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(" ");
+  const before = h.filter((x) => x[0] <= cut), after = h.filter((x) => x[0] >= cut);
+  if (before.length && after.length && before[before.length - 1] !== after[0]) after.unshift(before[before.length - 1]);
+  const dot = (x, c) => { if (!x) return ""; const m = x.mcap ?? x.price * 1e9; return `<circle cx="${X(Math.min(Math.max(x.t, t0), t1)).toFixed(1)}" cy="${Y(Math.min(Math.max(m, lo), hi)).toFixed(1)}" r="3" fill="${c}" stroke="#121826" stroke-width="1"/>`; };
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+    ${after.length > 1 ? `<polyline points="${pts(after)}" fill="none" stroke="#8b95ad" stroke-opacity=".5" stroke-width="1.3" stroke-dasharray="2 2"/>` : ""}
+    <polyline points="${pts(before.length > 1 ? before : h)}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/>
+    ${dot(buy, "#22c58b")}${dot(sell, "#f0506e")}</svg>`;
+}
+
+// coins that left the live list: their chart comes from the server's archive
+const chartCache = new Map();
+async function loadChart(mint) {
+  if (!mint) return;
+  chartCache.set(mint, { token: null, loading: true });
+  try { const r = await api("/api/chart?mint=" + encodeURIComponent(mint)); chartCache.set(mint, r); }
+  catch { chartCache.delete(mint); }
+  if (last) render(last);
+}
+setInterval(() => { // keep an archived/sold coin's chart fresh while it is still being tracked after the sale
+  if (selected && chartCache.has(selected) && last && !last.tokens.find((t) => t.mint === selected)) loadChart(selected);
+}, 5000);
+
+const dur = (sec) => sec == null || isNaN(sec) ? "—" : sec < 60 ? `${sec.toFixed(1)} چرکە` : `${Math.floor(sec / 60)} خولەک ${Math.round(sec % 60)} چ`;
+const tm = (x) => x ? new Date(x).toLocaleTimeString("en-GB") : "—";
+const cell = (k, v, cls = "") => `<div class="cx-cell"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
+const pc = (v) => v == null || isNaN(v) ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+const updn = (v) => v > 0 ? "up" : v < 0 ? "down" : "";
+
+function renderInfo(s, t) {
+  const box = $("cxInfo"); if (!box) return;
+  if (!selected) { box.innerHTML = ""; return; }
+  const tr = s.trades.filter((x) => x.mint === selected);
+  const sell = tr.find((x) => x.side === "SELL"), buy = sell ? tr.find((x) => x.side === "BUY" && x.t <= sell.t) : tr.find((x) => x.side === "BUY");
+  const hist = t && t.hist ? t.hist : [];
+  const sym = (t && t.symbol) || (tr[0] && tr[0].symbol) || "—";
+  let h = `<div class="cx-info">`;
+
+  if (buy) {
+    const rate = buy.solUsd;
+    const bM = buy.mcap ?? buy.price * 1e9, pos = t && t.position;
+    if (sell) {
+      const sM = sell.mcap ?? sell.price * 1e9, cost = sell.cost ?? buy.sol;
+      const pnlPct = cost ? sell.pnl / cost * 100 : null, move = (sM / bM - 1) * 100;
+      const held = hist.filter((x) => x.t >= buy.t && x.t <= sell.t);
+      const peakM = sell.peakMcap ?? (held.length ? Math.max(...held.map((x) => x.m)) : null), lowM = held.length ? Math.min(...held.map((x) => x.m)) : null;
+      const afterPts = hist.filter((x) => x.t > sell.t), nowM = afterPts.length ? afterPts[afterPts.length - 1].m : null;
+      h += `<div class="cx-res"><b class="${updn(sell.pnl)}">${fUs(sell.pnl, sell.solUsd)}</b><span class="tag ${sell.pnl >= 0 ? "t-buy" : "t-rej"}">${pc(pnlPct)}</span>${sell.live ? '<span class="tag t-LIVE">LIVE</span>' : '<span class="tag t-watch">Paper</span>'}<span class="why">${esc(sell.reason)}</span></div>`;
+      h += `<div class="cx-sec">🟢 کڕین</div><div class="cx-grid">
+        ${cell("کات", tm(buy.t))}
+        ${cell("Market cap لە کڕین", fU(bM, rate, 0))}
+        ${cell("بڕی کڕین", fU(cost, rate) + ` <small>${fx(cost, 4)} SOL</small>`)}
+        ${cell("تەمەنی کۆین لە کڕین", buy.ageSec != null ? dur(buy.ageSec) : "—")}
+        ${cell("هۆکار", `<small>${esc(buy.reason)}</small>`)}
+      </div>`;
+      h += `<div class="cx-sec">🔴 فرۆشتن</div><div class="cx-grid">
+        ${cell("کات", tm(sell.t))}
+        ${cell("Market cap لە فرۆشتن", fU(sM, sell.solUsd, 0))}
+        ${cell("گەڕایەوە", fU(sell.sol, sell.solUsd) + ` <small>${fx(sell.sol, 4)} SOL</small>`)}
+        ${cell("گۆڕانی نرخ", pc(move), updn(move))}
+        ${cell("ماوەی هێشتنەوە", dur(sell.holdSec ?? (sell.t - buy.t) / 1000))}
+      </div>`;
+      h += `<div class="cx-sec">📈 لە کاتی هێشتنەوە</div><div class="cx-grid">
+        ${cell("بەرزترین Market cap", peakM ? fU(peakM, rate, 0) + ` <small>${pc((peakM / bM - 1) * 100)}</small>` : "—", "up")}
+        ${cell("نزمترین Market cap", lowM ? fU(lowM, rate, 0) + ` <small>${pc((lowM / bM - 1) * 100)}</small>` : "—", "down")}
+        ${cell("دوای فرۆشتن (ئێستا)", nowM ? fU(nowM, null, 0) + ` <small>${pc((nowM / sM - 1) * 100)} لە فرۆشتنەوە</small>` : "—", nowM ? updn(nowM - sM) : "")}
+        ${cell("fee + slippage", cost ? fU(cost * (1 + move / 100) - sell.sol, rate) + ` <small>${pc(((cost * (1 + move / 100) - sell.sol) / cost) * 100)}</small>` : "—")}
+      </div>`;
+    } else if (pos) {
+      const gain = pos.gain, peakG = (pos.peak / pos.entry - 1) * 100;
+      h += `<div class="cx-res"><b class="${updn(gain)}">${pc(gain)}</b><span class="tag t-watch">پۆزیشنی کراوە</span>${pos.live ? '<span class="tag t-LIVE">LIVE</span>' : ""}<span class="why">${esc(buy.reason)}</span></div>`;
+      h += `<div class="cx-grid">
+        ${cell("کڕدرا لە", tm(buy.t))}
+        ${cell("Market cap لە کڕین", fU(bM, rate, 0))}
+        ${cell("Market cap ی ئێستا", fU(t.mcap, null, 0), updn(gain))}
+        ${cell("بڕی کڕین", fU(pos.cost, rate))}
+        ${cell("بەهای ئێستا (نزیکەیی)", fU(pos.cost * (1 + gain / 100), null), updn(gain))}
+        ${cell("بەرزترین", pc(peakG), "up")}
+        ${cell("ماوەی هێشتنەوە", dur((Date.now() - pos.t) / 1000))}
+      </div>`;
+    }
+  } else if (t) {
+    h += `<div class="cx-res"><b>${esc(sym)}</b><span class="tag ${t.status === "watching" ? "t-watch" : "t-rej"}">${t.status === "watching" ? "چاودێری" : "نەکڕدرا"}</span><span class="why">${esc(t.why || "")}</span></div>`;
+  }
+
+  if (t) {
+    const peakAll = hist.length ? Math.max(...hist.map((x) => x.m)) : t.peak;
+    h += `<div class="cx-sec">ℹ️ کۆین</div><div class="cx-grid">
+      ${cell("ناو", `${esc(t.name || sym)} <small>$${esc(sym)}</small>`)}
+      ${cell("دروستکرا", `${tm(t.created)} <small>${ago(t.created)} لەمەوبەر</small>`)}
+      ${cell("Market cap ی دەستپێک", fU(t.startMcap, null, 0))}
+      ${cell("بەرزترین Market cap", fU(peakAll, null, 0) + ` <small>${pc((peakAll / t.startMcap - 1) * 100)}</small>`)}
+      ${cell("Dev کڕی", `${fx(t.devPct, 1)}% <small>${fU(t.devSol, null)}</small>`)}
+      ${cell("پارەی هاتوو (جگە لە Dev)", fU(t.inflow, null, 0))}
+    </div>`;
+  }
+  if (tr.length > 2) h += `<div class="cx-sec">هەموو مامەڵەکانی ئەم کۆینە</div><div class="cx-grid">${tr.map((x) => cell(`${x.side === "BUY" ? "🟢 کڕین" : "🔴 فرۆشتن"} ${tm(x.t)}`, x.side === "SELL" ? fUs(x.pnl, x.solUsd) : fU(x.sol, x.solUsd), x.side === "SELL" ? updn(x.pnl) : "")).join("")}</div>`;
+  h += `<div class="cx-links">
+    <a href="${gmgn(selected)}" target="_blank" rel="noopener">GMGN</a>
+    <a href="${pump(selected)}" target="_blank" rel="noopener">pump.fun</a>
+    <a href="https://solscan.io/token/${encodeURIComponent(selected)}" target="_blank" rel="noopener">Solscan</a>
+    ${tr.filter((x) => x.sig).map((x) => `<a href="https://solscan.io/tx/${esc(x.sig)}" target="_blank" rel="noopener">tx ${x.side === "BUY" ? "کڕین" : "فرۆشتن"}</a>`).join("")}
+    <button type="button" data-copy="${esc(selected)}">کۆپی Mint</button>
+  </div>`;
+  if (!t && !buy) h = `<div class="cx-info"><span class="sub">چاوەڕێ بکە...</span></div>`;
+  box.innerHTML = h + `</div>`;
+}
+
+function drawChart(s, t) {
+  chartCtx = { s, t };
+  renderInfo(s, t);
+  $("chartSym").innerHTML = t ? coinCell(t) : selected ? coinCell({ mint: selected, symbol: ((s.trades.find((x) => x.mint === selected) || {}).symbol) || "…" }) : "—";
+  $("chartStats").textContent = t ? `Dev ${fx(t.devPct, 1)}% · ${fU(t.inflow, null, 0)} هاتوو` : "";
+  const g = t && t.gmgn;
+  $("gmgnStats").innerHTML = g && g.raw ? Object.entries(g.raw).slice(0, 24).map(([k, v]) => `<span>${esc(k)}: ${esc(typeof v === "number" ? +v.toFixed(4) : v)}</span>`).join("")
+    : t && s.gmgnInfo.available ? `<span>GMGN: ${g && g.error ? esc(g.error) : "..."}</span>` : "";
+  paintChart();
+}
+function paintChart() {
+  if (!chartCtx) return;
+  const { s, t } = chartCtx;
+  const cv = $("chart"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
+  let pts = t ? t.hist : [];
+  if (pts.length && chartRange) { const from = pts[pts.length - 1].t - chartRange; const f = pts.filter((p) => p.t >= from); if (f.length >= 2) pts = f; }
+  if (pts.length < 2) {
+    $("cxValue").textContent = "—"; $("cxChange").textContent = ""; $("cxTime").textContent = "";
+    ctx.fillStyle = "#8b95ad"; ctx.font = "14px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("کۆینێک هەڵبژێرە / چاوەڕێی داتا...", W / 2, H / 2); return;
+  }
+  const padX = 6, padT = 18, padB = 22, t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  let lo = Math.min(...pts.map((p) => p.m)), hi = Math.max(...pts.map((p) => p.m));
+  const pos = t.position, myTr = s.trades.filter((x) => x.mint === t.mint);
+  const lastBuy = myTr.find((x) => x.side === "BUY"), lastSell = myTr.find((x) => x.side === "SELL" && (!lastBuy || x.t >= lastBuy.t));
+  const entryM = pos ? pos.entry * 1e9 : lastBuy ? (lastBuy.mcap ?? lastBuy.price * 1e9) : null;
+  const exitM = !pos && lastSell ? (lastSell.mcap ?? lastSell.price * 1e9) : null;
+  if (exitM) { lo = Math.min(lo, exitM); hi = Math.max(hi, exitM); }
+  if (entryM) { lo = Math.min(lo, entryM); hi = Math.max(hi, entryM); }
+  if (hi === lo) { hi *= 1.01; lo *= 0.99; }
+  const mg = (hi - lo) * 0.12; lo -= mg; hi += mg;
+  const X = (x) => padX + (x - t0) / Math.max(1, t1 - t0) * (W - padX * 2), Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+  const P = pts.map((p) => [X(p.t), Y(p.m)]);
+
+  // header: value + change (hovered point or last point), compared with the first point in view
+  const hi_ = chartHover != null ? Math.min(chartHover, pts.length - 1) : pts.length - 1, cur = pts[hi_], first = pts[0].m;
+  const ch = cur.m - first, chp = (cur.m / first - 1) * 100, up = pts[pts.length - 1].m >= first;
+  const rgb = up ? "34,197,139" : "240,80,110";
+  $("cxValue").textContent = fU(cur.m, null, cur.m * (SOLUSD || 0) < 10 ? 2 : 0);
+  $("cxChange").textContent = `${ch >= 0 ? "+" : "-"}${fU(Math.abs(ch), null, 2)} (${chp >= 0 ? "+" : ""}${chp.toFixed(2)}%)`;
+  $("cxChange").className = "cx-chg " + (ch >= 0 ? "up" : "down");
+  $("cxTime").textContent = chartHover != null ? new Date(cur.t).toLocaleTimeString("en-GB") : `MCap · ${ago(t.created)} لەمەوبەر دروستکراوە`;
+
+  // dotted baseline at the first value (like a wallet chart's "open" line)
+  ctx.setLineDash([2, 5]); ctx.strokeStyle = "rgba(139,149,173,.35)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padX, Y(first)); ctx.lineTo(W - padX, Y(first)); ctx.stroke(); ctx.setLineDash([]);
+
+  // soft gradient fill under the line
+  const gr = ctx.createLinearGradient(0, padT, 0, H - padB);
+  gr.addColorStop(0, `rgba(${rgb},.28)`); gr.addColorStop(.7, `rgba(${rgb},.05)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.beginPath(); smoothPath(ctx, P); ctx.lineTo(P[P.length - 1][0], H - padB); ctx.lineTo(P[0][0], H - padB); ctx.closePath(); ctx.fillStyle = gr; ctx.fill();
+
+  // the line, with a faint glow; dimmed after the hovered point
+  const hx = chartHover != null ? P[hi_][0] : W;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, hx, H); ctx.clip();
+  ctx.beginPath(); smoothPath(ctx, P); ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = 2.5; ctx.lineJoin = ctx.lineCap = "round";
+  ctx.shadowColor = `rgba(${rgb},.55)`; ctx.shadowBlur = 10; ctx.stroke(); ctx.restore();
+  if (chartHover != null) {
+    ctx.save(); ctx.beginPath(); ctx.rect(hx, 0, W - hx, H); ctx.clip();
+    ctx.beginPath(); smoothPath(ctx, P); ctx.strokeStyle = `rgba(${rgb},.3)`; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+  }
+
+  // buy price: dashed gold line with a pill label
+  if (entryM) {
+    const y = Y(entryM);
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(245,184,74,.7)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke(); ctx.setLineDash([]);
+    pill(ctx, W - padX - 4, y, `کڕین ${fU(entryM, null, 0)}`, "#f5b84a", "#1a1405", "right");
+  }
+  if (exitM) {
+    const y = Y(exitM), c = exitM >= (entryM || 0) ? "34,197,139" : "240,80,110";
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = `rgba(${c},.7)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke(); ctx.setLineDash([]);
+    const ey = entryM && Math.abs(Y(entryM) - y) < 20 ? y + (y > Y(entryM) ? 12 : -12) : y; // don't overlap the buy label
+    pill(ctx, padX + 4, ey, `فرۆشتن ${fU(exitM, null, 0)}`, `rgb(${c})`, "#fff", "left");
+  }
+
+  // buy / sell markers as small labelled dots on the line
+  s.trades.filter((x) => x.mint === t.mint && x.t >= t0 - 1000).forEach((x) => {
+    let k = 0; for (let i = 1; i < pts.length; i++) if (Math.abs(pts[i].t - x.t) < Math.abs(pts[k].t - x.t)) k = i;
+    const [xx, yy] = P[k], buy = x.side === "BUY", c = buy ? "#22c58b" : "#f0506e";
+    ctx.beginPath(); ctx.arc(xx, yy, 9, 0, 7); ctx.fillStyle = c; ctx.shadowColor = c; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.lineWidth = 2; ctx.strokeStyle = "#121826"; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 10px Segoe UI"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(buy ? "B" : "S", xx, yy + .5); ctx.textBaseline = "alphabetic";
+  });
+
+  // high / low labels, small and quiet
+  ctx.font = "11px Segoe UI"; ctx.fillStyle = "rgba(139,149,173,.85)";
+  const iMax = pts.reduce((a, p, i) => p.m > pts[a].m ? i : a, 0), iMin = pts.reduce((a, p, i) => p.m < pts[a].m ? i : a, 0);
+  const lab = (i, txt, dy) => { const x = Math.min(Math.max(P[i][0], 40), W - 40); ctx.textAlign = "center"; ctx.fillText(txt, x, P[i][1] + dy); };
+  lab(iMax, fU(pts[iMax].m, null, 0), -9);
+  if (iMin !== iMax) lab(iMin, fU(pts[iMin].m, null, 0), 16);
+  ctx.textAlign = "left"; ctx.fillText(new Date(t0).toLocaleTimeString("en-GB"), padX, H - 5);
+  ctx.textAlign = "right"; ctx.fillText(new Date(t1).toLocaleTimeString("en-GB"), W - padX, H - 5);
+
+  // hover crosshair + dot
+  if (chartHover != null) {
+    const [xx, yy] = P[hi_];
+    ctx.strokeStyle = "rgba(230,235,245,.25)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xx, padT - 8); ctx.lineTo(xx, H - padB); ctx.stroke();
+    ctx.beginPath(); ctx.arc(xx, yy, 9, 0, 7); ctx.fillStyle = `rgba(${rgb},.2)`; ctx.fill();
+    ctx.beginPath(); ctx.arc(xx, yy, 4.5, 0, 7); ctx.fillStyle = `rgb(${rgb})`; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+  } else if (t.position || t.status === "watching") { // live pulse dot on the last point (only while it is live)
+    const [xx, yy] = P[P.length - 1], r = 4 + 3 * (0.5 + 0.5 * Math.sin(Date.now() / 300));
+    ctx.beginPath(); ctx.arc(xx, yy, r + 3, 0, 7); ctx.fillStyle = `rgba(${rgb},.18)`; ctx.fill();
+    ctx.beginPath(); ctx.arc(xx, yy, 4, 0, 7); ctx.fillStyle = `rgb(${rgb})`; ctx.fill();
+  }
+  $("chart")._pts = { P, n: pts.length };
+}
+function pill(ctx, x, y, txt, bg, fg, align) {
+  ctx.font = "bold 10.5px Segoe UI"; const w = ctx.measureText(txt).width + 14, h = 18, x0 = align === "right" ? x - w : x;
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x0, y - h / 2, w, h, 9); ctx.fill();
+  ctx.fillStyle = fg; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, x0 + w / 2, y + .5); ctx.textBaseline = "alphabetic";
+}
+$("chart").addEventListener("mousemove", (e) => {
+  const d = $("chart")._pts; if (!d) return;
+  const x = e.offsetX; let k = 0;
+  for (let i = 1; i < d.P.length; i++) if (Math.abs(d.P[i][0] - x) < Math.abs(d.P[k][0] - x)) k = i;
+  if (k !== chartHover) { chartHover = k; paintChart(); }
+});
+$("chart").addEventListener("mouseleave", () => { chartHover = null; paintChart(); });
+document.querySelectorAll("#cxRange button").forEach((b) => b.onclick = () => {
+  chartRange = Number(b.dataset.r); chartHover = null;
+  document.querySelectorAll("#cxRange button").forEach((x) => x.classList.toggle("on", x === b)); paintChart();
+});
+setInterval(() => { if (chartHover == null) paintChart(); }, 80); // keeps the live dot pulsing
+
+document.addEventListener("click", async (e) => {
+  const sb = e.target.closest("[data-sell]");
+  if (sb) { if (!confirm("ئەم پۆزیشنە ئێستا بفرۆشرێت؟")) return; const r = await api("/api/sell", { mint: sb.dataset.sell }); if (r.error) alert(r.error); return refresh(); }
+  if (e.target.closest("a")) return;
+  const row = e.target.closest("tr.row, tr.trade");
+  if (row) {
+    selected = row.dataset.mint; chartHover = null;
+    if (row.classList.contains("trade")) { chartCache.delete(selected); await loadChart(selected); $("cxValue").closest(".panel").scrollIntoView({ behavior: "smooth", block: "start" }); }
+    render(last);
+  }
+  const cp = e.target.closest("[data-copy]"); if (cp) { navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = "✓ کۆپی کرا"; }
+});
+$("startBtn").onclick = async () => { await api("/api/start", {}); refresh(); };
+$("stopBtn").onclick = async () => { await api("/api/stop", {}); refresh(); };
+$("resetBtn").onclick = async () => { if (!confirm("باڵانسی Paper و مامەڵەکان ڕیسێت بکرێنەوە؟")) return; const r = await api("/api/reset", {}); if (r.error) alert(r.error); formLoaded = false; refresh(); };
+$("settings").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  // send only the fields you changed: an old value still sitting in the form must never undo a newer setting
+  for (const el of e.target.elements) {
+    if (!el.name || !(el.name in body)) continue;
+    if (el.value === el.dataset.shown) { delete body[el.name]; continue; }
+    if (el.hasAttribute("data-usd")) { if (!SOLUSD) delete body[el.name]; else body[el.name] = Number(el.value) / SOLUSD; }
+  }
+  if (!Object.keys(body).length) { formLoaded = false; return refresh(); }
+  const r = await api("/api/settings", body); if (r.error) alert(r.error); formLoaded = false; refresh(); };
+$("keyForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, key = f.elements.privateKey.value.trim(), rpcUrl = f.elements.rpcUrl.value.trim();
+  if (!key && !rpcUrl) return alert("کلیل یان RPC URL بنووسە");
+  const r = await api("/api/wallet", { privateKey: key, rpcUrl });
+  f.elements.privateKey.value = ""; // never keep the key in the page
+  if (r.error) return alert(r.error);
+  if (!key) { alert("RPC پاشەکەوت کرا ✓ — بۆت ئێستا خێراتر کار دەکات"); f.elements.rpcUrl.value = ""; $("keyBox").open = false; return refresh(); }
+  alert(`کلیل پاشەکەوت کرا ✓\nجزدان: ${r.address}\n\nLive هێشتا کوژاوەیە — بۆ دەستپێکردن دوگمەی «🔴 چالاککردنی Live» دابگرە.`);
+  f.elements.rpcUrl.value = ""; $("keyBox").open = false; refresh();
+};
+$("reclaimBtn").onclick = async () => {
+  if (!confirm("token account ـە بەتاڵەکان دابخرێن و rent ـەکەیان بگەڕێتەوە بۆ جزدانەکەت؟\n(تەنها ئەوانەی 0 تۆکێنیان تێدایە — هیچ تۆکێنێک لەناو ناچێت)")) return;
+  const b = $("reclaimBtn"); b.disabled = true; b.textContent = "…";
+  const r = await api("/api/reclaim", {});
+  b.disabled = false; b.textContent = "♻️ گەڕاندنەوەی rent";
+  alert(r.error ? r.error : r.closed ? `${r.closed} account داخرا ✓ — ${r.sol.toFixed(4)} SOL گەڕایەوە بۆ جزدانەکەت` : "هیچ account ێکی بەتاڵ نییە");
+  refresh();
+};
+$("keyRemove").onclick = async () => {
+  if (!confirm("کلیلی جزدان لە .env بسڕدرێتەوە و Live بکوژێتەوە؟")) return;
+  const r = await api("/api/wallet", { remove: true }); if (r.error) alert(r.error); refresh();
+};
+$("liveBtn").onclick = async () => {
+  if (!last) return;
+  if (last.liveMode) { await api("/api/live", { on: false }); return refresh(); }
+  const st = last.settings;
+  if (!confirm(`ئاگاداری: بۆت بە SOL ی ڕاستەقینە لە جزدانی ${last.liveInfo.address} کۆینی تازەی pump.fun دەکڕێت.\nهەر کڕینێک ${st.tradeSol} SOL · زۆرترین ${st.maxPositions} پۆزیشن · Slippage ${st.slippagePct}%\nزۆربەی ئەم کۆینانە بەرەو سفر دەچن و دەکرێت هەموو پارەکەت لەدەست بدەیت.\n\nدڵنیایت؟`)) return;
+  const r = await api("/api/live", { on: true }); if (r.error) alert(r.error); refresh();
+};
+window.addEventListener("resize", () => last && render(last));
+refresh(); setInterval(refresh, 1500);
+</script>
+</body>
+</html>

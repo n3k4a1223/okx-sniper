@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: okx-sniper
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DASHBOARD_PASSWORD
+        generateValue: true

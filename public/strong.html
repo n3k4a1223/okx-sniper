@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>بۆتی کۆینە بەهێزەکان — داشبۆرد</title>
+<style>
+  :root { --bg:#0b0f17; --panel:#121826; --panel2:#182033; --border:#232c42; --text:#e6ebf5; --muted:#8b95ad;
+          --green:#22c58b; --red:#f0506e; --accent:#7c6cff; --gold:#f5b84a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 80% -10%, #1d1b4a55, transparent), var(--bg); color:var(--text); font-family:"Segoe UI",Tahoma,sans-serif; }
+  .wrap { max-width:1400px; margin:0 auto; padding:22px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .logo { width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,var(--accent),var(--green)); display:grid; place-items:center; font-weight:800; font-size:20px; }
+  h1 { margin:0; font-size:22px; } .sub { color:var(--muted); font-size:12.5px; margin-top:2px; }
+  .pill { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; background:var(--panel2); border:1px solid var(--border); font-size:12.5px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); } .dot.on { background:var(--green); box-shadow:0 0 10px var(--green); animation:pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity:.4; } }
+  button { border:0; border-radius:10px; padding:10px 18px; font-weight:600; cursor:pointer; color:#fff; font-family:inherit; }
+  .b-start{background:var(--green);} .b-stop{background:var(--red);} .b-ghost{background:var(--panel2);border:1px solid var(--border);color:var(--text);}
+  .b-sm { padding:4px 10px; font-size:12px; border-radius:7px; } button:hover { filter:brightness(1.1); }
+  .b-live { background:#3a1d26; border:1px solid var(--red); color:#ffb3c1; } .b-live.on { background:var(--red); color:#fff; animation:pulse 1.6s infinite; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:14px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; }
+  .card .k { color:var(--muted); font-size:12px; } .card .v { font-size:21px; font-weight:700; margin-top:5px; direction:ltr; text-align:right; }
+  .card .s { font-size:11.5px; margin-top:4px; color:var(--muted); line-height:1.6; }
+  .up { color:var(--green) !important; } .down { color:var(--red) !important; }
+  .grid { display:grid; grid-template-columns:1fr 330px; gap:14px; } @media (max-width:1100px) { .grid { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; }
+  .panel h2 { margin:0 0 10px; font-size:15px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  canvas { width:100%; height:300px; display:block; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { padding:8px 7px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:11.5px; } .ltr { direction:ltr; text-align:right; }
+  tr.row { cursor:pointer; } tr.row:hover { background:#ffffff06; } tr.sel { background:#7c6cff1c !important; }
+  .coin { display:flex; align-items:center; gap:8px; } .coin img { width:22px; height:22px; border-radius:50%; background:var(--panel2); }
+  .tag { padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; }
+  .t-ready,.t-BUY{background:#22c58b22;color:var(--green);} .t-wait{background:#8b95ad1f;color:var(--muted);} .t-hold{background:#f5b84a22;color:var(--gold);}
+  .t-SELL,.t-fall{background:#f0506e22;color:var(--red);} .t-dip{background:#7c6cff22;color:var(--accent);} .t-LIVE{background:var(--red);color:#fff;margin-left:4px;}
+  .gm { font-size:10.5px; padding:1px 6px; border-radius:5px; background:#22c58b1a; color:var(--green); border:1px solid #22c58b44; }
+  .err { background:#f0506e1a; border:1px solid #f0506e55; color:#ffb3c1; padding:9px 13px; border-radius:10px; margin-bottom:12px; display:none; font-size:13px; }
+  .warn { background:#f5b84a14; border:1px solid #f5b84a44; color:#f7d08a; padding:9px 13px; border-radius:10px; margin-bottom:12px; font-size:13px; line-height:1.7; }
+  .warn.live { background:#f0506e22; border-color:var(--red); color:#ffd0d8; font-weight:600; }
+  .live-row { display:flex; gap:18px; align-items:center; flex-wrap:wrap; } .live-row > div { flex:1; min-width:160px; }
+  .live-row .k { color:var(--muted); font-size:12px; } .v-sm { font-size:14px; font-weight:600; margin-top:3px; }
+  label { display:block; font-size:11.5px; color:var(--muted); margin:8px 0 3px; }
+  input { width:100%; padding:7px 9px; border-radius:8px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-family:inherit; direction:ltr; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; } .sect { font-size:13px; font-weight:700; margin:14px 0 0; color:var(--accent); }
+  .hint { font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.8; }
+  .empty { color:var(--muted); text-align:center; padding:20px; white-space:normal; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  .legend { display:flex; gap:12px; font-size:11.5px; color:var(--muted); font-weight:400; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:14px; height:3px; margin-left:5px; vertical-align:middle; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">💪</div>
+      <div>
+        <h1>بۆتی کۆینە بەهێز و جووڵەدارەکانی Solana</h1>
+        <div class="sub">کۆینی کۆن و بەهێز · کڕینی دابەزین لە ناو ترێندی سەرەوە · فرۆشتنی خێرا بە قازانج</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span class="pill"><span class="dot" id="dot"></span><span id="statusTxt">وەستاوە</span></span>
+      <button class="b-start" id="startBtn">▶ دەستپێکردن</button>
+      <button class="b-stop" id="stopBtn">■ وەستاندن</button>
+      <button class="b-ghost" id="scanBtn">🔍 گەڕانی ئێستا</button>
+      <button class="b-ghost" id="resetBtn">↺ ڕیسێت</button>
+    </div>
+  </header>
+
+  <div class="warn" id="modeBanner"></div>
+  <div class="err" id="err"></div>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="live-row">
+      <div><div class="k">جزدانی Solana</div><div class="v-sm ltr" id="wAddr">—</div></div>
+      <div><div class="k">باڵانسی ڕاستەقینە</div><div class="v-sm ltr" id="wBal">—</div></div>
+      <button id="liveBtn" class="b-live">🔴 چالاککردنی Live</button>
+    </div>
+    <div class="hint" id="liveHint" style="margin-top:4px"></div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="k">کۆی بەها (Paper)</div><div class="v" id="equity">—</div><div class="s ltr" id="ret">—</div></div>
+    <div class="card"><div class="k">USD ی بەردەست</div><div class="v" id="usd">—</div><div class="s" id="posCount">—</div></div>
+    <div class="card"><div class="k">قازانج / زیان</div><div class="v" id="pnl">—</div><div class="s ltr" id="wins">—</div></div>
+    <div class="card"><div class="k">کۆینی بەهێز دۆزرایەوە</div><div class="v" id="scanPassed">—</div><div class="s" id="scanSub">—</div></div>
+  </div>
+
+  <div class="grid">
+    <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+      <div class="panel">
+        <h2>کۆینە بەهێزەکان <span class="sub">کلیک بکە بۆ چارت</span></h2>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>کۆین</th><th>نرخ</th><th>1h</th><th>24h</th><th>Liquidity</th><th>MCap</th><th>دابەزین</th><th>دۆخ</th><th>پۆزیشن</th><th></th></tr></thead>
+          <tbody id="watch"></tbody></table></div>
+      </div>
+
+      <div class="panel">
+        <h2><span>چارتی <span id="chartSym">—</span></span>
+          <span class="legend"><span><i style="background:#f5b84a"></i>تێکڕای ترێند</span><span><i style="background:#7c6cff"></i>بەرزترین (١٥ خولەک)</span><span><i style="background:#22c58b"></i>ناوچەی دابەزین</span></span>
+        </h2>
+        <canvas id="chart"></canvas>
+      </div>
+
+      <div class="panel">
+        <h2>مامەڵەکان <span class="sub" id="tcount"></span></h2>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>کات</th><th>کۆین</th><th>جۆر</th><th>نرخ</th><th>USD</th><th>قازانج</th><th>هۆکار</th></tr></thead>
+          <tbody id="trades"></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>ڕێکخستنەکان</h2>
+      <form id="settings">
+        <div class="sect">💪 کۆینی بەهێز</div>
+        <div class="row2">
+          <div><label>کەمترین تەمەن (ڕۆژ)</label><input name="minAgeDays" type="number" /></div>
+          <div><label>کەمترین Liquidity ($)</label><input name="minLiquidity" type="number" /></div>
+          <div><label>کەمترین Market cap ($)</label><input name="minMcap" type="number" /></div>
+          <div><label>کەمترین Organic score</label><input name="minOrganicScore" type="number" /></div>
+          <div><label>ژمارەی کۆینی چاودێری</label><input name="maxWatch" type="number" /></div>
+        </div>
+        <div class="sect">📈 کڕین</div>
+        <div class="row2">
+          <div><label>تێکڕای ترێند (خولەک)</label><input name="trendMin" type="number" /></div>
+          <div><label>دابەزین لە بەرزترین %</label><input name="dipPct" type="number" step="0.1" /></div>
+          <div><label>ماوەی بەرزترین (خولەک)</label><input name="dipWindowMin" type="number" /></div>
+          <div><label>پشتڕاستکردنەوە (چرکە)</label><input name="confirmSec" type="number" /></div>
+          <div><label>گەڕانەوە لە نزمترین %</label><input name="turnPct" type="number" step="0.1" /></div>
+        </div>
+        <div class="sect">💸 فرۆشتن</div>
+        <div class="row2">
+          <div><label>Take Profit %</label><input name="takeProfitPct" type="number" step="0.1" /></div>
+          <div><label>Stop Loss %</label><input name="stopLossPct" type="number" step="0.1" /></div>
+          <div><label>شکانی ترێند %</label><input name="trendBreakPct" type="number" step="0.1" /></div>
+          <div><label>زۆرترین هەڵگرتن (خولەک)</label><input name="maxHoldMin" type="number" /></div>
+        </div>
+        <div class="sect">💰 پارە</div>
+        <div class="row2">
+          <div><label>زۆرترین پۆزیشن</label><input name="maxPositions" type="number" min="1" /></div>
+          <div><label>باڵانسی Paper ($)</label><input name="startBalance" type="number" /></div>
+          <div><label>Fee + Slippage % (هەر لایەک)</label><input name="feePct" type="number" step="0.05" /></div>
+          <div><label>🔴 Live: USDC بۆ هەر کڕینێک</label><input name="maxTradeUsd" type="number" /></div>
+          <div><label>🔴 Live: Slippage (bps)</label><input name="slippageBps" type="number" /></div>
+        </div>
+        <button type="submit" class="b-start" style="width:100%;margin-top:12px;background:var(--accent)">پاشەکەوتکردن</button>
+      </form>
+      <div class="hint">
+        <b>چۆن کار دەکات؟</b><br/>
+        ١. تەنها کۆینی <b>کۆن و بەهێز</b>: لانیکەم ٧ ڕۆژ تەمەن، liquidity و market capی گەورە، Mint/Freeze داخراو، و لە ٢٤ کاتژمێردا بەرز بووبێتەوە.<br/>
+        ٢. کاتێک کۆینەکە لە <b>ترێندی سەرەوە</b>دایە و ٢٪ دادەبەزێت، چاوەڕێ دەکات تا دابەزینەکە بوەستێت و نرخ بگەڕێتەوە سەر ← <span class="up">دەکڕێت</span>.<br/>
+        ٣. بە قازانجی خێرا (‎+1.2٪) <span class="down">دەفرۆشێت</span>. ئەگەر ترێند شکا یان Stop Loss، زوو دەردەچێت.<br/>
+        Backtest (١٤ کۆین، ~١٦ کاتژمێر): 41 مامەڵە، 78٪ بە قازانج، کۆی ‎+12.7٪. ئەمە گەرەنتی داهاتوو نییە.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmtP = (p) => p == null ? "—" : "$" + (p >= 1 ? p.toFixed(4) : p >= 0.01 ? p.toFixed(5) : p.toPrecision(4));
+const fmtU = (n) => n == null ? "—" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtK = (n) => n == null ? "—" : n >= 1e9 ? "$" + (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? "$" + (n / 1e6).toFixed(1) + "M" : "$" + (n / 1e3).toFixed(0) + "K";
+const pct = (v, d = 1) => v == null || isNaN(v) ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(d)}%`;
+const sign = (el, v) => { el.classList.toggle("up", v > 0); el.classList.toggle("down", v < 0); };
+const gmgn = (m) => `https://gmgn.ai/sol/token/${encodeURIComponent(m)}`;
+const WAIT = { data: ["داتا...", "wait"], trend: ["ترێند لاوازە", "wait"], dip: ["چاوەڕێی دابەزین", "wait"], falling: ["هێشتا دادەبەزێت", "fall"], turn: ["لە ناوچەی دابەزین", "dip"], late: ["زۆر گەڕاوەتەوە", "wait"] };
+let last = null, selected = null, formLoaded = false;
+
+async function api(p, body) { const r = await fetch(p, body !== undefined ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); if (r.status === 401) { location.reload(); return { error: "401" }; } return r.json(); }
+async function refresh() { try { last = await api("/api/state"); render(last); } catch { $("err").style.display = "block"; $("err").textContent = "پەیوەندی بە سێرڤەرەوە نییە"; } }
+
+function render(s) {
+  const st = s.settings;
+  $("dot").className = "dot" + (s.running ? " on" : ""); $("statusTxt").textContent = s.running ? "کار دەکات" : "وەستاوە";
+  $("err").style.display = s.lastError ? "block" : "none"; $("err").textContent = s.lastError ? "هەڵە: " + s.lastError : "";
+  const L = s.liveInfo;
+  $("modeBanner").className = "warn" + (s.liveMode ? " live" : "");
+  $("modeBanner").innerHTML = s.liveMode
+    ? `🔴 <b>LIVE</b> — بۆت بە USDC ی ڕاستەقینە دەکڕێت و دەفرۆشێت ($${st.maxTradeUsd} بۆ هەر کڕینێک).`
+    : `⚠️ <b>Paper Trading</b> — پارەی ڕاستەقینە بەکار نایەت. کۆین و نرخەکان ڕاستەقینەن.`;
+  $("wAddr").innerHTML = L.address ? `<a href="https://solscan.io/account/${esc(L.address)}" target="_blank" rel="noopener">${esc(L.address.slice(0, 6))}…${esc(L.address.slice(-6))}</a>` : "ئامادە نییە";
+  $("wBal").textContent = s.wallet ? `${s.wallet.usdc.toFixed(2)} USDC · ${s.wallet.sol.toFixed(4)} SOL` : "—";
+  const lb = $("liveBtn"); lb.classList.toggle("on", s.liveMode); lb.textContent = s.liveMode ? "■ وەستاندنی Live" : "🔴 چالاککردنی Live";
+  lb.disabled = !s.liveMode && !!L.problem; lb.style.opacity = lb.disabled ? .45 : 1;
+  $("liveHint").innerHTML = L.problem && !s.liveMode ? `بۆ مامەڵەی ڕاستەقینە: ${esc(L.problem)}. <code>.env.example</code> کۆپی بکە بۆ <code>.env</code>، پڕی بکەرەوە، و سێرڤەر دووبارە بکەرەوە.` : "";
+
+  const coins = Object.values(s.watch), open = coins.filter((c) => c.position);
+  $("equity").textContent = fmtU(s.equity);
+  const r = (s.equity / st.startBalance - 1) * 100; $("ret").textContent = pct(r, 2); sign($("ret"), r);
+  $("usd").textContent = fmtU(s.usd); $("posCount").textContent = `${open.length} / ${st.maxPositions} پۆزیشنی کراوە`;
+  const sells = s.trades.filter((t) => t.side === "SELL" && !!t.live === s.liveMode);
+  const pnl = sells.reduce((a, t) => a + t.pnl, 0); $("pnl").textContent = (pnl >= 0 ? "+" : "") + fmtU(pnl); sign($("pnl"), pnl);
+  const w = sells.filter((t) => t.pnl > 0).length;
+  $("wins").textContent = sells.length ? `Win ${w}/${sells.length} (${(w / sells.length * 100).toFixed(0)}%)` : "هێشتا فرۆشتن نییە";
+  if (s.scan) {
+    $("scanPassed").textContent = `${s.scan.passed} / ${s.scan.seen}`;
+    $("scanSub").innerHTML = `${new Date(s.scan.t).toLocaleTimeString("en-GB")} · ` + Object.entries(s.scan.rejected).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${esc(k)}: ${v}`).join(" · ")
+      + (s.priceSource === "DexScreener" ? ` · ⏳ نرخ لە DexScreener (${s.jupWaitSec}چ)` : "");
+  }
+
+  if (!selected || !s.watch[selected]) selected = (open[0] || coins[0] || {}).mint;
+  $("watch").innerHTML = coins.length ? coins.map((c) => {
+    const p = c.position, sg = c.signal || {};
+    const g = p && c.price ? (c.price / p.entry - 1) * 100 : null;
+    const [txt, cls] = p ? ["هەڵگیراوە", "hold"] : sg.reason ? ["ئامادەی کڕین", "ready"] : WAIT[sg.wait] || ["—", "wait"];
+    return `<tr class="row ${c.mint === selected ? "sel" : ""}" data-mint="${esc(c.mint)}">
+      <td><div class="coin">${c.icon ? `<img src="${esc(c.icon)}" onerror="this.style.visibility='hidden'">` : ""}<b>${esc(c.symbol)}</b>
+        <a class="gm" href="${gmgn(c.mint)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">GMGN ↗</a></div></td>
+      <td class="ltr">${fmtP(c.price)}</td>
+      <td class="ltr ${c.change1h > 0 ? "up" : "down"}">${pct(c.change1h)}</td><td class="ltr ${c.change24h > 0 ? "up" : "down"}">${pct(c.change24h)}</td>
+      <td class="ltr">${fmtK(c.liquidity)}</td><td class="ltr">${fmtK(c.mcap)}</td>
+      <td class="ltr">${sg.dip != null ? `-${sg.dip.toFixed(1)}%` : "—"}</td>
+      <td><span class="tag t-${cls}">${txt}</span></td>
+      <td class="ltr ${g > 0 ? "up" : g < 0 ? "down" : ""}">${p ? `${p.live ? '<span class="tag t-LIVE">LIVE</span>' : ""}${pct(g, 2)}` : "—"}</td>
+      <td>${p ? `<button class="b-stop b-sm" data-sell="${esc(c.mint)}">فرۆشتن</button>` : ""}</td></tr>`;
+  }).join("") : `<tr><td colspan="10" class="empty">گەڕان بۆ کۆینی بەهێز...</td></tr>`;
+
+  $("tcount").textContent = s.trades.length ? `(${s.trades.length})` : "";
+  $("trades").innerHTML = s.trades.length ? s.trades.slice(0, 60).map((t) => `
+    <tr><td class="ltr">${new Date(t.t).toLocaleTimeString("en-GB")}</td><td><a href="${gmgn(t.mint)}" target="_blank" rel="noopener">${esc(t.symbol)}</a></td>
+    <td>${t.live ? '<span class="tag t-LIVE">LIVE</span>' : ""}<span class="tag t-${t.side}">${t.side === "BUY" ? "کڕین" : "فرۆشتن"}</span></td>
+    <td class="ltr">${fmtP(t.price)}</td><td class="ltr">${fmtU(t.usd)}</td>
+    <td class="ltr ${t.pnl > 0 ? "up" : t.pnl < 0 ? "down" : ""}">${t.pnl == null ? "—" : (t.pnl >= 0 ? "+" : "") + fmtU(t.pnl)}</td>
+    <td style="font-size:11.5px;color:var(--muted);direction:ltr">${esc(t.reason)}${t.sig ? ` · <a href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">tx</a>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="empty">هێشتا هیچ مامەڵەیەک نەکراوە</td></tr>`;
+
+  if (!formLoaded) { const f = $("settings"); for (const [k, v] of Object.entries(st)) if (f.elements[k]) f.elements[k].value = v; formLoaded = true; }
+  drawChart(s, s.watch[selected]);
+}
+
+function drawChart(s, c) {
+  const cv = $("chart"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H); ctx.font = "11px Segoe UI";
+  $("chartSym").innerHTML = c ? `<a href="${gmgn(c.mint)}" target="_blank" rel="noopener">${esc(c.symbol)}</a>` : "—";
+  const st = s.settings, pts = c ? c.prices.filter((p) => p.t > Date.now() - (st.trendMin + 15) * 60000) : [];
+  if (pts.length < 2) { ctx.fillStyle = "#8b95ad"; ctx.font = "14px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("چاوەڕێی داتای نرخ...", W / 2, H / 2); return; }
+  const padL = 10, padR = 84, padT = 12, padB = 24, t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  // moving trend average (same window the bot uses)
+  const ma = pts.map((p) => { const w = c.prices.filter((x) => x.t > p.t - st.trendMin * 60000 && x.t <= p.t); return { t: p.t, p: w.reduce((a, x) => a + x.p, 0) / w.length }; });
+  let lo = Math.min(...pts.map((p) => p.p), ...ma.map((p) => p.p)), hi = Math.max(...pts.map((p) => p.p), ...ma.map((p) => p.p));
+  const pos = c.position, sg = c.signal || {};
+  const lines = [];
+  if (pos) {
+    lines.push({ p: pos.entry, c: "#f5b84a", t: "نرخی کڕین" });
+    lines.push({ p: pos.entry * (1 + st.takeProfitPct / 100), c: "#22c58b", t: "Take Profit" });
+    lines.push({ p: pos.entry * (1 - st.stopLossPct / 100), c: "#f0506e", t: "Stop Loss" });
+  }
+  lines.forEach((l) => { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); });
+  const m = (hi - lo) * 0.08 || hi * 0.001; lo -= m; hi += m;
+  const X = (x) => padL + (x - t0) / Math.max(1, t1 - t0) * (W - padL - padR), Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+  ctx.strokeStyle = "#232c42"; ctx.fillStyle = "#8b95ad"; ctx.textAlign = "left"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke(); ctx.fillText(fmtP(v), W - padR + 8, y + 4); }
+  ctx.textAlign = "center"; [t0, (t0 + t1) / 2, t1].forEach((x) => ctx.fillText(new Date(x).toLocaleTimeString("en-GB"), Math.min(Math.max(X(x), 30), W - padR - 30), H - 7));
+  if (!pos && sg.hi) { // dip zone: from 15-min high minus dipPct down
+    const top = sg.hi * (1 - st.dipPct / 100), x0 = X(Math.max(t0, Date.now() - st.dipWindowMin * 60000));
+    ctx.fillStyle = "rgba(34,197,139,.10)"; ctx.fillRect(x0, Y(top), W - padR - x0, Y(lo) - Y(top));
+    ctx.strokeStyle = "#7c6cff"; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x0, Y(sg.hi)); ctx.lineTo(W - padR, Y(sg.hi)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const up = pts[pts.length - 1].p >= pts[0].p, col = up ? "34,197,139" : "240,80,110";
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p.t), Y(p.p)) : ctx.moveTo(X(p.t), Y(p.p))); ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ma.forEach((p, i) => i ? ctx.lineTo(X(p.t), Y(p.p)) : ctx.moveTo(X(p.t), Y(p.p))); ctx.strokeStyle = "#f5b84a"; ctx.lineWidth = 1.3; ctx.stroke();
+  lines.forEach((l) => {
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = l.c; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, Y(l.p)); ctx.lineTo(W - padR, Y(l.p)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = l.c; ctx.textAlign = "left"; ctx.fillText(l.t, padL + 4, Y(l.p) - 5);
+  });
+  s.trades.filter((x) => x.mint === c.mint && x.t >= t0).forEach((x) => {
+    const xx = X(x.t), yy = Y(x.price), buy = x.side === "BUY";
+    ctx.fillStyle = buy ? "#22c58b" : "#f0506e"; ctx.beginPath();
+    if (buy) { ctx.moveTo(xx, yy + 4); ctx.lineTo(xx - 7, yy + 16); ctx.lineTo(xx + 7, yy + 16); } else { ctx.moveTo(xx, yy - 4); ctx.lineTo(xx - 7, yy - 16); ctx.lineTo(xx + 7, yy - 16); }
+    ctx.fill();
+  });
+}
+
+document.addEventListener("click", async (e) => {
+  const sb = e.target.closest("[data-sell]");
+  if (sb) { if (!confirm("ئەم پۆزیشنە ئێستا بفرۆشرێت؟")) return; const r = await api("/api/sell", { mint: sb.dataset.sell }); if (r.error) alert(r.error); return refresh(); }
+  const row = e.target.closest("tr.row"); if (row) { selected = row.dataset.mint; render(last); }
+});
+$("startBtn").onclick = async () => { await api("/api/start", {}); refresh(); };
+$("stopBtn").onclick = async () => { await api("/api/stop", {}); refresh(); };
+$("scanBtn").onclick = async () => { await api("/api/scan", {}); refresh(); };
+$("resetBtn").onclick = async () => { if (!confirm("باڵانسی Paper و مامەڵەکان ڕیسێت بکرێنەوە؟")) return; const r = await api("/api/reset", {}); if (r.error) alert(r.error); formLoaded = false; refresh(); };
+$("settings").onsubmit = async (e) => { e.preventDefault(); await api("/api/settings", Object.fromEntries(new FormData(e.target))); await api("/api/scan", {}); formLoaded = false; refresh(); };
+$("liveBtn").onclick = async () => {
+  if (!last) return;
+  if (last.liveMode) { await api("/api/live", { on: false }); return refresh(); }
+  const st = last.settings;
+  if (!confirm(`ئاگاداری: بۆت بە USDC ی ڕاستەقینە لە جزدانی ${last.liveInfo.address} مامەڵە دەکات.\nهەر کڕینێک $${st.maxTradeUsd} · زۆرترین ${st.maxPositions} پۆزیشن.\nدەکرێت پارە لەدەست بدەیت.\n\nدڵنیایت؟`)) return;
+  const r = await api("/api/live", { on: true }); if (r.error) alert(r.error); refresh();
+};
+window.addEventListener("resize", () => last && render(last));
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>
