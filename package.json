@@ -18,5 +18,10 @@
     "@solana/web3.js": "^1.99.0",
     "bs58": "^6.0.0",
     "gmgn-cli": "^1.7.4"
+  },
+  "overrides": {
+    "rpc-websockets": {
+      "uuid": "10.0.0"
+    }
   }
 }
