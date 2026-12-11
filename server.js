@@ -74,18 +74,20 @@ function freshState(settings = DEFAULT_SETTINGS) {
   };
 }
 let state = freshState();
-try {
-  if (fs.existsSync(STATE_FILE)) {
-    const saved = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
-    state = { ...freshState(), ...saved, settings: { ...DEFAULT_SETTINGS, ...saved.settings } };
+function applySaved(saved) {
+  state = { ...freshState(), ...saved, settings: { ...DEFAULT_SETTINGS, ...saved.settings } };
+  state.liveMode = false; // live always starts OFF
+  state.lastError = null;  // don't show an old error after a restart
+  for (const tr of state.trades) { if (tr.sol == null || isNaN(tr.sol)) tr.sol = 0; if (tr.side === "SELL" && (tr.pnl == null || isNaN(tr.pnl))) tr.pnl = 0; }
+  if (state.sol == null || isNaN(state.sol)) { // rebuild the paper balance from the paper trades
+    state.sol = state.trades.filter((tr) => !tr.live).reduce((b, tr) => b + (tr.side === "BUY" ? -tr.sol : tr.sol), state.settings.startSol);
   }
-} catch (e) { console.error("Could not load saved state:", e.message); }
-state.liveMode = false; // live always starts OFF
-state.lastError = null;  // don't show an old error after a restart
-for (const tr of state.trades) { if (tr.sol == null || isNaN(tr.sol)) tr.sol = 0; if (tr.side === "SELL" && (tr.pnl == null || isNaN(tr.pnl))) tr.pnl = 0; }
-if (state.sol == null || isNaN(state.sol)) { // rebuild the paper balance from the paper trades
-  state.sol = state.trades.filter((tr) => !tr.live).reduce((b, tr) => b + (tr.side === "BUY" ? -tr.sol : tr.sol), state.settings.startSol);
 }
+try {
+  if (fs.existsSync(STATE_FILE)) applySaved(JSON.parse(fs.readFileSync(STATE_FILE, "utf8")));
+} catch (e) { console.error("Could not load saved state:", e.message); }
+state.liveMode = false;
+state.lastError = null;
 
 const tokens = new Map(); // mint -> token (in memory; open positions are saved to disk)
 
@@ -117,16 +119,63 @@ function saveCharts(force) {
   chartsDirty = false; chartsSavedAt = Date.now();
 }
 for (const t of state.positions || []) tokens.set(t.mint, t);
-const recentNames = new Map(state.recentNames || []), recentDevs = new Map(state.recentDevs || []);
+let recentNames = new Map(state.recentNames || []), recentDevs = new Map(state.recentDevs || []);
 
+// ---- Vercel: the function's disk is temporary, so state + charts are kept in a private Vercel Blob store ----
+const USE_BLOB = !!process.env.VERCEL;
+let blobLib = null;
+const blob = () => (blobLib ||= require("@vercel/blob"));
+async function blobRead(name) {
+  const r = await blob().get(name, { access: "private", useCache: false });
+  if (!r || r.statusCode !== 200 || !r.stream) return null;
+  return JSON.parse(await new Response(r.stream).text());
+}
+async function blobWrite(name, data) {
+  await blob().put(name, JSON.stringify(data), { access: "private", allowOverwrite: true, addRandomSuffix: false, contentType: "application/json" });
+}
+async function loadFromBlob() {
+  try {
+    const [saved, ch] = await Promise.all([blobRead("sniper.json"), blobRead("charts.json")]);
+    if (saved) {
+      applySaved(saved);
+      tokens.clear();
+      for (const t of state.positions || []) tokens.set(t.mint, t);
+      recentNames = new Map(state.recentNames || []); recentDevs = new Map(state.recentDevs || []);
+    }
+    if (ch) charts = new Map(ch);
+    lastBlobSig = blobSig();
+  } catch (e) { console.error("Blob load failed:", e.message); }
+}
+// only upload when something that matters changed (trades, balance, settings, start/stop, positions)
+let lastBlobSig = null, blobSavedAt = 0, blobSaving = null;
+function blobSig() {
+  return JSON.stringify([state.trades.length, state.trades[0] && state.trades[0].t, state.sol, state.running, state.settings,
+    [...tokens.values()].filter((t) => t.position).map((t) => t.mint)]);
+}
+function blobSave(force) {
+  if (!USE_BLOB || blobSaving) return blobSaving;
+  const sig = blobSig(), now = Date.now();
+  const changed = sig !== lastBlobSig;
+  const hasOpen = [...tokens.values()].some((t) => t.position);
+  if (!force && !changed && !(hasOpen && now - blobSavedAt > 120000)) return null;
+  if (!force && changed && now - blobSavedAt < 3000) return null;
+  lastBlobSig = sig; blobSavedAt = now;
+  blobSaving = Promise.all([blobWrite("sniper.json", state), blobWrite("charts.json", [...charts])])
+    .catch((e) => { console.error("Blob save failed:", e.message); lastBlobSig = null; })
+    .finally(() => { blobSaving = null; });
+  return blobSaving;
+}
+
+function persist() { const p = save(); return USE_BLOB ? blobSave(true) || p : p; }
 function save() {
   state.positions = [...tokens.values()].filter((t) => t.position);
   const cut = Date.now() - 30 * 60000; // keep the last 30 min of names / creators so a restart does not forget them
   for (const m of [recentNames, recentDevs]) for (const [k, v] of m) if (v < cut) m.delete(k);
   state.recentNames = [...recentNames]; state.recentDevs = [...recentDevs];
+  for (const t of tokens.values()) if (t.position || (t.soldAt && Date.now() - t.soldAt < AFTER_SALE_MS + 10000)) archive(t);
+  if (USE_BLOB) return blobSave();
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify(state));
-  for (const t of tokens.values()) if (t.position || (t.soldAt && Date.now() - t.soldAt < AFTER_SALE_MS + 10000)) archive(t);
   saveCharts();
 }
 if (!process.env.VERCEL) setInterval(save, 5000);
@@ -499,7 +548,7 @@ function vercelPump() {
       if (!state.solUsd || Date.now() - lastSlowAt > 30000) jobs.push(slowStep());
       await Promise.all(jobs);
       await tickStep();
-      save();
+      await save();
     })().finally(() => { pumping = null; });
   }
   return pumping;
@@ -552,22 +601,22 @@ const requestHandler = async (req, res) => {
       liveInfo: { ...sol.info(), problem: liveProblem() }, gmgnInfo: gmgn.info(),
     });
   }
-  if (p === "/api/start" && req.method === "POST") { state.running = true; save(); return json(res, 200, { ok: true }); }
-  if (p === "/api/stop" && req.method === "POST") { state.running = false; save(); return json(res, 200, { ok: true }); }
+  if (p === "/api/start" && req.method === "POST") { state.running = true; await persist(); return json(res, 200, { ok: true }); }
+  if (p === "/api/stop" && req.method === "POST") { state.running = false; await persist(); return json(res, 200, { ok: true }); }
   if (p === "/api/reset" && req.method === "POST") {
     if ([...tokens.values()].some((t) => t.position && t.position.live)) return json(res, 400, { error: "پۆزیشنی ڕاستەقینەت هەیە — سەرەتا بیفرۆشە" });
     for (const t of tokens.values()) t.position = null;
-    state = freshState(state.settings); save(); return json(res, 200, { ok: true });
+    state = freshState(state.settings); await persist(); return json(res, 200, { ok: true });
   }
   if (p === "/api/sell" && req.method === "POST") {
     const body = await readBody(req), t = tokens.get(body.mint);
     if (!t || !t.position) return json(res, 400, { error: "پۆزیشن نییە" });
-    await sell(t, "Manual sell"); return json(res, 200, { ok: true });
+    await sell(t, "Manual sell"); await persist(); return json(res, 200, { ok: true });
   }
   if (p === "/api/live" && req.method === "POST") {
     const body = await readBody(req);
     if (body.on) { const pr = liveProblem(); if (pr) return json(res, 400, { error: pr }); }
-    state.liveMode = !!body.on; save(); return json(res, 200, { ok: true });
+    state.liveMode = !!body.on; await persist(); return json(res, 200, { ok: true });
   }
   if (p === "/api/wallet" && req.method === "POST") {
     // the key is written to .env and kept in memory only; it is never sent back or logged
@@ -603,7 +652,7 @@ const requestHandler = async (req, res) => {
     if (next.maxFeePct <= PLATFORM_FEE_PCT) bad.push(`زۆرترین fee (${next.maxFeePct}%) دەبێت لە ${PLATFORM_FEE_PCT}% زیاتر بێت — ئەوە fee ی نەگۆڕی pump.fun + PumpPortal ـە`);
     if (bad.length) return json(res, 400, { error: "ڕێکخستن پاشەکەوت نەکرا — بەم ژمارانە بۆت هیچ ناکڕێت:\n• " + bad.join("\n• ") });
     state.settings = next;
-    save(); return json(res, 200, { ok: true });
+    await persist(); return json(res, 200, { ok: true });
   }
   const file = p === "/" ? "index.html" : p.replace(/^\/+/, "");
   const full = path.join(__dirname, "public", path.normalize(file));
@@ -634,7 +683,7 @@ process.on("uncaughtException", (e) => {
 let startPromise = null;
 function ensureStarted() {
   if (!startPromise) {
-    startPromise = Promise.all([sol.init(), gmgn.init()]).then(() => {
+    startPromise = Promise.all([sol.init(), gmgn.init(), USE_BLOB ? loadFromBlob() : null]).then(() => {
       connectFeed();
       if (!process.env.VERCEL) { tick(); slowLoop(); fastLoop(); }
     });
