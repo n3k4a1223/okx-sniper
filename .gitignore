@@ -4,3 +4,6 @@ data/
 .claude/
 .vercel/
 dist-empty/
+
+.vercel
+.env*

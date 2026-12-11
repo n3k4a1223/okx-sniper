@@ -264,4 +264,4 @@ async function closeEmptyTokenAccounts(onlyMint) {
 async function tokenBalance(mint) { const b = await balance(mint); return Number(b.raw) / 10 ** b.decimals; }
 async function solBalance() { const b = await balance(SOL_MINT); return Number(b.raw) / 1e9; }
 
-module.exports = { init, available, info, balances, buy, sell, roundTripLossPct, pumpTrade, tokenBalance, solBalance, closeEmptyTokenAccounts, setKey, removeKey, SOL_MINT, get RPC_URL() { return rpcUrl(); } };
+module.exports = { init, available, info, balances, buy, sell, roundTripLossPct, pumpTrade, tokenBalance, solBalance, closeEmptyTokenAccounts, setKey, removeKey, SOL_MINT, rpcUrl };

@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
   "fluid": true,
   "regions": ["fra1"],
   "buildCommand": "mkdir -p dist-empty",

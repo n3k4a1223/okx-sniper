@@ -10,9 +10,10 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const sol = require("./solana");
-const gmgn = require("./gmgn");
-const { HOST, DATA_DIR, handleHttpSecurity } = require("./auth");
+const unwrapMod = (m) => (m && typeof m === "object" && m.default && Object.keys(m).length === 1 ? m.default : m);
+const sol = unwrapMod(require("./solana"));
+const gmgn = unwrapMod(require("./gmgn"));
+const { HOST, DATA_DIR, handleHttpSecurity } = unwrapMod(require("./auth"));
 
 const PORT = process.env.PORT || 3000;
 const STATE_FILE = path.join(DATA_DIR, "sniper.json");
@@ -196,7 +197,7 @@ async function rpc(method, params, urgent = false) {
     if (rpcCalls.length >= (urgent ? 36 : 26)) throw new RpcBusy("budget");
     rpcCalls.push(now);
   }
-  const r = await fetch(sol.RPC_URL, {
+  const r = await fetch(sol.rpcUrl(), {
     method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(8000),
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
@@ -488,10 +489,10 @@ function liveProblem() { const i = sol.info(); return i.available ? null : i.set
 function slim(t) { const { hist, ...rest } = t; return { ...rest, hist: hist.length > 120 ? hist.filter((_, i) => i % 3 === 0) : hist }; }
 
 const requestHandler = async (req, res) => {
-  await ensureStarted();
   const url = new URL(req.url, "http://localhost");
   const p = url.pathname;
   if (await handleHttpSecurity(req, res, p, readBody, json)) return;
+  await ensureStarted();
   if (p === "/api/sparks" && req.method === "GET") {
     // small charts for the coins in the trades table: from the buy (minus a few s) to 2 min after the sale
     const out = {}, seenM = new Set();
