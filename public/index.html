@@ -94,6 +94,22 @@
   .day-chip .d { font-size:11px; color:var(--muted); direction:ltr; text-align:right; }
   .day-chip .p { font-size:13.5px; font-weight:700; margin-top:2px; direction:ltr; text-align:right; }
   .day-chip .m { font-size:10.5px; color:var(--muted); margin-top:2px; direction:ltr; text-align:right; }
+  .pnl-wrap { background:var(--panel2); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:12px; }
+  .pnl-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .pnl-val { font-size:26px; font-weight:800; letter-spacing:-.4px; line-height:1.15; direction:ltr; text-align:right; }
+  .pnl-meta { font-size:12px; color:var(--muted); margin-top:3px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; direction:ltr; }
+  .pnl-modes { display:flex; gap:4px; background:var(--panel); border:1px solid var(--border); border-radius:999px; padding:3px; }
+  .pnl-modes button { background:transparent; color:var(--muted); padding:5px 12px; border-radius:999px; font-size:11.5px; font-weight:600; }
+  .pnl-modes button.on { background:var(--accent); color:#fff; }
+  .pnl-stage { position:relative; }
+  #pnlChart { width:100%; height:220px; display:block; cursor:crosshair; }
+  .pnl-tip { position:absolute; pointer-events:none; display:none; z-index:5; min-width:175px; max-width:240px;
+             background:rgba(12,17,28,.94); backdrop-filter:blur(8px); border:1px solid #334063;
+             border-radius:10px; padding:8px 11px; box-shadow:0 10px 28px rgba(0,0,0,.5); font-size:11.5px; line-height:1.55; }
+  .pnl-tip .t-head { font-weight:700; font-size:12.5px; display:flex; justify-content:space-between; gap:8px; direction:ltr; }
+  .pnl-tip .t-sub { color:var(--muted); font-size:11px; direction:ltr; }
+  .pnl-tip .t-row { display:flex; justify-content:space-between; gap:10px; margin-top:3px; }
+  .pnl-tip .t-row b { direction:ltr; }
 </style>
 </head>
 <body>
@@ -185,6 +201,23 @@
         <h2>مامەڵەکان <span class="sub" id="tcount"></span></h2>
         <div class="tf-sum" id="tradeSummary"></div>
         <div class="daily-strip" id="dailyStrip"></div>
+        <div class="pnl-wrap">
+          <div class="pnl-top">
+            <div>
+              <div class="pnl-val" id="pnlVal">—</div>
+              <div class="pnl-meta"><span id="pnlSub"></span><span id="pnlTime"></span></div>
+            </div>
+            <div class="pnl-modes" id="pnlModes">
+              <button type="button" data-m="cum" class="on">کەڵەکەبوو</button>
+              <button type="button" data-m="daily">ڕۆژانە</button>
+              <button type="button" data-m="trade">هەر مامەڵەیەک</button>
+            </div>
+          </div>
+          <div class="pnl-stage">
+            <canvas id="pnlChart"></canvas>
+            <div class="pnl-tip" id="pnlTip"></div>
+          </div>
+        </div>
         <div class="tf-bar">
           <select id="tfPeriod" title="ماوەی کاتی">
             <option value="all">هەموو کاتەکان</option>
@@ -812,6 +845,7 @@ function renderTrades(s) {
   }).join("") : "";
 
   $("tcount").textContent = trades.length ? `(${filtered.length} لە ${trades.length})` : "";
+  drawPnlChart(filtered, modeSells, s.solUsd, today);
   const shown = filtered.slice(0, tfState.limit);
   $("trades").innerHTML = shown.length ? shown.map((t) => `
     <tr class="trade ${t.mint === selected ? "sel" : ""}" data-mint="${esc(t.mint)}" title="کلیک بکە بۆ چارت و زانیاری"><td class="ltr">${tradeTime(t.t, today)}</td><td><b>${esc(t.symbol)}</b></td><td class="spark">${spark(t)}</td>
@@ -844,6 +878,227 @@ $("dailyStrip").onclick = (e) => {
   if (tfState.date) { tfState.period = "all"; $("tfPeriod").value = "all"; }
   if (last) renderTrades(last);
 };
+
+let pnlMode = "cum", pnlHover = null, pnlData = null;
+
+function buildPnlSeries(filtered, modeSells, curUsd, today) {
+  const sells = filtered.filter((t) => t.side === "SELL").slice().reverse(); // oldest -> newest
+  if (pnlMode === "daily") {
+    const map = new Map();
+    const src = (tfState.date || tfState.period !== "all" || tfState.reason !== "all" || tfState.query.trim()) ? sells : modeSells.slice().reverse();
+    for (const t of src) {
+      const k = dayKey(t.t);
+      if (!map.has(k)) map.set(k, { day: k, sol: 0, usd: 0, wins: 0, n: 0 });
+      const d = map.get(k), p = Number(t.pnl) || 0;
+      d.sol += p; d.usd += p * (t.solUsd || curUsd || 0); d.n++; if (p > 0) d.wins++;
+    }
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, d]) => ({
+      v: curUsd ? d.usd : d.sol, sol: d.sol, usd: d.usd, deltaUsd: d.usd, deltaSol: d.sol,
+      label: k, sub: `${d.wins}/${d.n} Win (${((d.wins / Math.max(1, d.n)) * 100).toFixed(0)}%)`, reason: k === today ? "ئەمڕۆ" : "قازانجی ڕۆژانە",
+    }));
+  }
+  if (pnlMode === "trade") {
+    return sells.map((t) => {
+      const p = Number(t.pnl) || 0, u = p * (t.solUsd || curUsd || 0);
+      return {
+        v: curUsd ? u : p, sol: p, usd: u, deltaUsd: u, deltaSol: p,
+        label: t.symbol || "—", sub: tradeTime(t.t, today), reason: t.reason || "", mint: t.mint,
+      };
+    });
+  }
+  // cumulative
+  let cumSol = 0, cumUsd = 0;
+  return sells.map((t) => {
+    const p = Number(t.pnl) || 0, u = p * (t.solUsd || curUsd || 0);
+    cumSol += p; cumUsd += u;
+    return {
+      v: curUsd ? cumUsd : cumSol, sol: cumSol, usd: cumUsd, deltaUsd: u, deltaSol: p,
+      label: t.symbol || "—", sub: tradeTime(t.t, today), reason: t.reason || "", mint: t.mint,
+    };
+  });
+}
+
+function drawPnlChart(filtered, modeSells, curUsd, today) {
+  const pts = buildPnlSeries(filtered, modeSells, curUsd, today);
+  let peak = 0, maxDd = 0;
+  if (pnlMode === "cum") {
+    for (const pt of pts) {
+      if (pt.v > peak) peak = pt.v;
+      const dd = pt.v - peak;
+      if (dd < maxDd) maxDd = dd;
+    }
+  }
+  pnlData = { pts, hasUsd: !!curUsd, peak, maxDd };
+  if (pnlHover != null && pnlHover >= pts.length) pnlHover = null;
+  paintPnlChart();
+}
+
+function paintPnlChart() {
+  const c = $("pnlChart"), tip = $("pnlTip");
+  if (!c || !pnlData) return;
+  const { pts, hasUsd, peak, maxDd } = pnlData;
+  const dpr = window.devicePixelRatio || 1, W = c.clientWidth || 600, H = c.clientHeight || 220;
+  if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; }
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  if (!pts.length) {
+    $("pnlVal").textContent = "—"; $("pnlVal").className = "pnl-val";
+    $("pnlSub").textContent = "هیچ فرۆشتنێک لەم فلتەرەدا نییە"; $("pnlTime").textContent = "";
+    tip.style.display = "none";
+    ctx.fillStyle = "#8b95ad"; ctx.font = "13px Segoe UI"; ctx.textAlign = "center";
+    ctx.fillText("هێشتا داتای قازانج نییە", W / 2, H / 2);
+    return;
+  }
+
+  const hi = pnlHover != null ? Math.min(Math.max(0, pnlHover), pts.length - 1) : pts.length - 1;
+  const active = pts[hi];
+  const fmtV = (u, sl) => hasUsd ? `${u >= 0 ? "+" : "-"}$${Math.abs(u).toFixed(2)}` : `${sl >= 0 ? "+" : ""}${sl.toFixed(3)} SOL`;
+
+  $("pnlVal").textContent = fmtV(active.usd, active.sol);
+  $("pnlVal").className = "pnl-val " + (active.v > 0 ? "up" : active.v < 0 ? "down" : "");
+  if (pnlHover != null) {
+    $("pnlSub").textContent = `${active.sol >= 0 ? "+" : ""}${active.sol.toFixed(3)} SOL · ${active.label}`;
+    $("pnlTime").textContent = `· ${active.sub}`;
+  } else {
+    const totalSol = pts.reduce((a, p) => a + (pnlMode === "cum" ? 0 : p.sol), 0);
+    const totalUsd = pts.reduce((a, p) => a + (pnlMode === "cum" ? 0 : p.usd), 0);
+    if (pnlMode === "cum") {
+      $("pnlSub").textContent = `${active.sol >= 0 ? "+" : ""}${active.sol.toFixed(3)} SOL · Peak ${fmtV(peak, peak)} · Max DD ${fmtV(maxDd, maxDd)}`;
+      $("pnlTime").textContent = `· ${pts.length} فرۆشتن`;
+    } else {
+      $("pnlVal").textContent = fmtV(totalUsd, totalSol);
+      $("pnlVal").className = "pnl-val " + (totalSol > 0 ? "up" : totalSol < 0 ? "down" : "");
+      $("pnlSub").textContent = `${totalSol >= 0 ? "+" : ""}${totalSol.toFixed(3)} SOL (${pts.length} ${pnlMode === "daily" ? "ڕۆژ" : "مامەڵە"})`;
+      $("pnlTime").textContent = "";
+    }
+  }
+
+  const padL = 56, padR = 14, padT = 16, padB = 24;
+  const vals = pts.map((p) => p.v);
+  let lo = Math.min(0, ...vals), mx = Math.max(0, ...vals);
+  if (mx === lo) { mx += 1; lo -= 1; }
+  const pad = (mx - lo) * 0.1; lo -= pad * 0.4; mx += pad * 0.6;
+  const X = (i) => pts.length === 1 ? (padL + W - padR) / 2 : padL + (i / (pts.length - 1)) * (W - padL - padR);
+  const Y = (v) => padT + (1 - (v - lo) / (mx - lo)) * (H - padT - padB);
+  const y0 = Y(0);
+
+  // Horizontal gridlines & Y-axis price labels
+  ctx.font = "11px Segoe UI"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let i = 0; i <= 4; i++) {
+    const val = lo + (mx - lo) * (i / 4), yy = Y(val);
+    ctx.strokeStyle = "rgba(139,149,173,0.1)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
+    ctx.fillStyle = "rgba(139,149,173,0.75)";
+    const lbl = hasUsd ? (val >= 0 ? `$${val.toFixed(Math.abs(val) >= 100 ? 0 : 1)}` : `-$${Math.abs(val).toFixed(Math.abs(val) >= 100 ? 0 : 1)}`) : `${val.toFixed(2)}`;
+    ctx.fillText(lbl, padL - 7, yy);
+  }
+
+  // Zero baseline
+  if (y0 >= padT && y0 <= H - padB) {
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(230,235,245,0.28)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
+    ctx.restore();
+  }
+
+  const coords = pts.map((p, i) => [X(i), Y(p.v)]);
+
+  if (pnlMode === "cum") {
+    const up = active.v >= 0, rgb = up ? "34,197,139" : "240,80,110";
+    // Gradient fill anchored to zero line
+    const g = ctx.createLinearGradient(0, padT, 0, H - padB);
+    g.addColorStop(0, `rgba(${rgb},0.28)`);
+    g.addColorStop(1, `rgba(${rgb},0.01)`);
+    ctx.beginPath();
+    ctx.moveTo(coords[0][0], Math.min(Math.max(y0, padT), H - padB));
+    for (const [xx, yy] of coords) ctx.lineTo(xx, yy);
+    ctx.lineTo(coords[coords.length - 1][0], Math.min(Math.max(y0, padT), H - padB));
+    ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+
+    // Crisp equity line
+    ctx.beginPath();
+    ctx.moveTo(coords[0][0], coords[0][1]);
+    for (let i = 1; i < coords.length; i++) ctx.lineTo(coords[i][0], coords[i][1]);
+    ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = 2.4; ctx.lineJoin = "round"; ctx.stroke();
+  } else {
+    // Bar chart (daily or per-trade)
+    const slotW = (W - padL - padR) / Math.max(1, pts.length);
+    const barW = Math.max(3, Math.min(36, slotW * 0.68));
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], cx = padL + (i + 0.5) * slotW, yy = Y(p.v);
+      coords[i] = [cx, yy];
+      const top = Math.min(yy, y0), bh = Math.max(2, Math.abs(yy - y0));
+      const isHov = pnlHover === i;
+      ctx.fillStyle = p.v >= 0 ? (isHov ? "#34e8a6" : "rgba(34,197,139,0.82)") : (isHov ? "#ff728d" : "rgba(240,80,110,0.82)");
+      ctx.beginPath(); ctx.roundRect(cx - barW / 2, top, barW, bh, 3); ctx.fill();
+    }
+  }
+
+  // X-axis start/end labels
+  ctx.fillStyle = "rgba(139,149,173,0.75)"; ctx.font = "11px Segoe UI"; ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left"; ctx.fillText(pts[0].sub || pts[0].label, padL, H - 6);
+  if (pts.length > 1) { ctx.textAlign = "right"; ctx.fillText(pts[pts.length - 1].sub || pts[pts.length - 1].label, W - padR, H - 6); }
+
+  // Interactive hover crosshair + floating tooltip
+  if (pnlHover != null && coords[hi]) {
+    const [hx, hy] = coords[hi], rgb = active.v >= 0 ? "34,197,139" : "240,80,110";
+    ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = "rgba(230,235,245,0.35)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, H - padB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, hy); ctx.lineTo(W - padR, hy); ctx.stroke();
+    ctx.restore();
+
+    ctx.beginPath(); ctx.arc(hx, hy, 9, 0, Math.PI * 2); ctx.fillStyle = `rgba(${rgb},0.22)`; ctx.fill();
+    ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fillStyle = `rgb(${rgb})`; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+
+    const dSign = active.deltaSol >= 0 ? "up" : "down";
+    tip.innerHTML = `
+      <div class="t-head"><span>${esc(active.label)}</span><span class="${active.v >= 0 ? "up" : "down"}">${fmtV(active.usd, active.sol)}</span></div>
+      <div class="t-sub">${esc(active.sub)}${active.reason ? ` · ${esc(active.reason)}` : ""}</div>
+      <div class="t-row"><span>${pnlMode === "cum" ? "ئەم مامەڵەیە:" : "SOL:"}</span>
+        <b class="${dSign}">${pnlMode === "cum" ? `${fmtV(active.deltaUsd, active.deltaSol)} (${active.deltaSol >= 0 ? "+" : ""}${active.deltaSol.toFixed(3)})` : `${active.sol >= 0 ? "+" : ""}${active.sol.toFixed(3)} SOL`}</b>
+      </div>`;
+    tip.style.display = "block";
+    const tw = tip.offsetWidth || 190, th = tip.offsetHeight || 66;
+    const tx = hx + 14 + tw > W ? Math.max(8, hx - tw - 14) : hx + 14;
+    const ty = Math.min(Math.max(8, hy - th / 2), H - th - 8);
+    tip.style.left = tx + "px"; tip.style.top = ty + "px";
+  } else {
+    tip.style.display = "none";
+  }
+  c._coords = coords;
+}
+
+$("pnlChart").addEventListener("mousemove", (e) => {
+  const coords = $("pnlChart")._coords;
+  if (!coords || !coords.length) return;
+  const x = e.offsetX;
+  let k = 0;
+  for (let i = 1; i < coords.length; i++) if (Math.abs(coords[i][0] - x) < Math.abs(coords[k][0] - x)) k = i;
+  if (k !== pnlHover) { pnlHover = k; paintPnlChart(); }
+});
+$("pnlChart").addEventListener("mouseleave", () => { pnlHover = null; paintPnlChart(); });
+$("pnlChart").addEventListener("click", () => {
+  if (pnlHover == null || !pnlData) return;
+  const pt = pnlData.pts[pnlHover];
+  if (!pt) return;
+  if (pnlMode === "daily") {
+    tfState.date = tfState.date === pt.label ? "" : pt.label;
+    $("tfDate").value = tfState.date;
+    if (tfState.date) { tfState.period = "all"; $("tfPeriod").value = "all"; }
+    if (last) renderTrades(last);
+  } else if (pt.mint && last) {
+    selected = pt.mint; chartHover = null;
+    if (!last.tokens.find((t) => t.mint === selected)) loadChart(selected);
+    render(last);
+  }
+});
+document.querySelectorAll("#pnlModes button").forEach((b) => b.onclick = () => {
+  pnlMode = b.dataset.m; pnlHover = null;
+  document.querySelectorAll("#pnlModes button").forEach((x) => x.classList.toggle("on", x === b));
+  if (last) renderTrades(last);
+});
 
 window.addEventListener("resize", () => last && render(last));
 refresh(); setInterval(refresh, 1500);
