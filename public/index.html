@@ -79,6 +79,21 @@
   .stats { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .stats span { background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:2px 7px; font-size:11px; direction:ltr; }
   .bar { height:5px; background:var(--panel2); border-radius:3px; overflow:hidden; margin-top:4px; width:70px; display:inline-block; vertical-align:middle; }
   .bar i { display:block; height:100%; background:var(--accent); }
+  .tf-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .tf-bar select, .tf-bar input { width:auto; padding:6px 10px; font-size:12px; border-radius:8px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-family:inherit; }
+  .tf-bar input[type="search"] { min-width:130px; direction:rtl; }
+  .tf-sum { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin-bottom:10px; }
+  .tf-box { background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:9px 11px; }
+  .tf-box .k { font-size:11px; color:var(--muted); }
+  .tf-box .v { font-size:15px; font-weight:700; margin-top:3px; direction:ltr; text-align:right; }
+  .tf-box .s { font-size:11px; color:var(--muted); margin-top:2px; direction:ltr; text-align:right; }
+  .daily-strip { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px; }
+  .day-chip { flex:0 0 auto; background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:7px 11px; cursor:pointer; min-width:128px; transition:border-color .15s; }
+  .day-chip:hover { border-color:var(--accent); }
+  .day-chip.on { border-color:var(--accent); background:#1d2540; }
+  .day-chip .d { font-size:11px; color:var(--muted); direction:ltr; text-align:right; }
+  .day-chip .p { font-size:13.5px; font-weight:700; margin-top:2px; direction:ltr; text-align:right; }
+  .day-chip .m { font-size:10.5px; color:var(--muted); margin-top:2px; direction:ltr; text-align:right; }
 </style>
 </head>
 <body>
@@ -168,6 +183,39 @@
 
       <div class="panel">
         <h2>مامەڵەکان <span class="sub" id="tcount"></span></h2>
+        <div class="tf-sum" id="tradeSummary"></div>
+        <div class="daily-strip" id="dailyStrip"></div>
+        <div class="tf-bar">
+          <select id="tfPeriod" title="ماوەی کاتی">
+            <option value="all">هەموو کاتەکان</option>
+            <option value="today">ئەمڕۆ</option>
+            <option value="yesterday">دوێنێ</option>
+            <option value="7d">٧ ڕۆژی دوایی</option>
+          </select>
+          <input id="tfDate" type="date" title="بەرواری دیاریکراو" />
+          <select id="tfSide" title="جۆری مامەڵە">
+            <option value="all">هەموو جۆرەکان</option>
+            <option value="sell">تەنها فرۆشتن</option>
+            <option value="win">تەنها قازانج (+)</option>
+            <option value="loss">تەنها زیان (-)</option>
+            <option value="buy">تەنها کڕین</option>
+          </select>
+          <select id="tfMode" title="مۆد">
+            <option value="all">Paper + Live</option>
+            <option value="paper">تەنها Paper</option>
+            <option value="live">تەنها Live</option>
+          </select>
+          <select id="tfReason" title="هۆکار">
+            <option value="all">هەموو هۆکارەکان</option>
+          </select>
+          <input id="tfQuery" type="search" placeholder="گەڕان بە ناوی کۆین..." />
+          <select id="tfLimit" title="ژمارەی پیشاندان">
+            <option value="50">50 دانه</option>
+            <option value="150">150 دانه</option>
+            <option value="500">هەموو (500)</option>
+          </select>
+          <button type="button" class="b-ghost b-sm" id="tfReset">پاککردنەوە</button>
+        </div>
         <div style="overflow-x:auto"><table>
           <thead><tr><th>کات</th><th>کۆین</th><th>چارت</th><th>جۆر</th><th>USDT</th><th>قازانج ($)</th><th>هۆکار</th></tr></thead>
           <tbody id="trades"></tbody></table></div>
@@ -337,14 +385,7 @@ function render(s) {
       <td class="ltr ${t.devPct > st.maxDevBuyPct ? "down" : ""}">${fx(t.devPct, 1)}%</td><td>${tag}</td></tr>`;
   }).join("") : `<tr><td colspan="7" class="empty">چاوەڕێی کۆینی نوێ...</td></tr>`;
 
-  $("tcount").textContent = s.trades.length ? `(${s.trades.length})` : "";
-  $("trades").innerHTML = s.trades.length ? s.trades.slice(0, 50).map((t) => `
-    <tr class="trade ${t.mint === selected ? "sel" : ""}" data-mint="${esc(t.mint)}" title="کلیک بکە بۆ چارت و زانیاری"><td class="ltr">${new Date(t.t).toLocaleTimeString("en-GB")}</td><td><b>${esc(t.symbol)}</b></td><td class="spark">${spark(t)}</td>
-    <td>${t.live ? '<span class="tag t-LIVE">LIVE</span>' : ""}<span class="tag t-${t.side}">${t.side === "BUY" ? "کڕین" : "فرۆشتن"}</span></td>
-    <td class="ltr" title="${fx(t.sol, 4)} SOL">${fU(t.sol, t.solUsd)}</td>
-    <td class="ltr ${t.pnl > 0 ? "up" : t.pnl < 0 ? "down" : ""}">${t.pnl == null ? "—" : fUs(t.pnl, t.solUsd)}</td>
-    <td style="font-size:11.5px;color:var(--muted);direction:ltr">${esc(t.reason)}${t.sig ? ` · <a href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">tx</a>` : ""}</td></tr>`).join("")
-    : `<tr><td colspan="7" class="empty">هێشتا هیچ مامەڵەیەک نەکراوە</td></tr>`;
+  renderTrades(s);
 
   if (!formLoaded && s.solUsd) {
     const f = $("settings");
@@ -674,6 +715,136 @@ $("liveBtn").onclick = async () => {
   if (!confirm(`ئاگاداری: بۆت بە SOL ی ڕاستەقینە لە جزدانی ${last.liveInfo.address} کۆینی تازەی pump.fun دەکڕێت.\nهەر کڕینێک ${st.tradeSol} SOL · زۆرترین ${st.maxPositions} پۆزیشن · Slippage ${st.slippagePct}%\nزۆربەی ئەم کۆینانە بەرەو سفر دەچن و دەکرێت هەموو پارەکەت لەدەست بدەیت.\n\nدڵنیایت؟`)) return;
   const r = await api("/api/live", { on: true }); if (r.error) alert(r.error); refresh();
 };
+const tfState = { period: "all", date: "", side: "all", mode: "all", reason: "all", query: "", limit: 50 };
+const dayKey = (ts) => {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const reasonGroup = (r) => String(r || "").split(/[:(+–-]| \+|-/)[0].trim();
+const tradeTime = (ts, today) => {
+  const d = new Date(ts), k = dayKey(ts);
+  const t = d.toLocaleTimeString("en-GB");
+  return k === today ? t : `${k.slice(5)} ${t}`;
+};
+const sumStats = (sells, curUsd) => {
+  let sol = 0, usd = 0, wins = 0, bestUsd = null, worstUsd = null;
+  for (const t of sells) {
+    const p = Number(t.pnl) || 0, u = p * (t.solUsd || curUsd || 0);
+    sol += p; usd += u;
+    if (p > 0) wins++;
+    if (bestUsd === null || u > bestUsd) bestUsd = u;
+    if (worstUsd === null || u < worstUsd) worstUsd = u;
+  }
+  return { n: sells.length, wins, winPct: sells.length ? (wins / sells.length) * 100 : 0, sol, usd, avgUsd: sells.length ? usd / sells.length : 0, bestUsd, worstUsd };
+};
+const fmtSignedUsd = (u, hasRate) => !hasRate ? "—" : `${u >= 0 ? "+" : "-"}$${Math.abs(u).toFixed(2)}`;
+
+function renderTrades(s) {
+  const trades = s.trades || [], now = Date.now();
+  const today = dayKey(now), yesterday = dayKey(now - 86400000), sevenDaysAgo = now - 7 * 86400000;
+
+  // Populate exit-reason dropdown dynamically without losing selection
+  const reasonSel = $("tfReason"), prevReason = tfState.reason;
+  const reasons = [...new Set(trades.filter((t) => t.side === "SELL" && t.reason).map((t) => reasonGroup(t.reason)))].sort();
+  reasonSel.innerHTML = `<option value="all">هەموو هۆکارەکان</option>` + reasons.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+  reasonSel.value = reasons.includes(prevReason) ? prevReason : "all";
+  tfState.reason = reasonSel.value;
+
+  // Mode-scoped sells for the daily profit strip & today/yesterday cards
+  const modeTrades = trades.filter((t) => tfState.mode === "all" || (tfState.mode === "live" ? !!t.live : !t.live));
+  const modeSells = modeTrades.filter((t) => t.side === "SELL");
+
+  const byDay = new Map();
+  for (const t of modeSells) {
+    const k = dayKey(t.t);
+    if (!byDay.has(k)) byDay.set(k, []);
+    byDay.get(k).push(t);
+  }
+  const todaySt = sumStats(byDay.get(today) || [], s.solUsd);
+  const yestSt = sumStats(byDay.get(yesterday) || [], s.solUsd);
+
+  // Filter all trades according to active controls
+  const q = tfState.query.trim().toLowerCase();
+  const filtered = modeTrades.filter((t) => {
+    const dk = dayKey(t.t);
+    if (tfState.date) { if (dk !== tfState.date) return false; }
+    else if (tfState.period === "today" && dk !== today) return false;
+    else if (tfState.period === "yesterday" && dk !== yesterday) return false;
+    else if (tfState.period === "7d" && t.t < sevenDaysAgo) return false;
+
+    if (tfState.side === "sell" && t.side !== "SELL") return false;
+    if (tfState.side === "buy" && t.side !== "BUY") return false;
+    if (tfState.side === "win" && (t.side !== "SELL" || (Number(t.pnl) || 0) <= 0)) return false;
+    if (tfState.side === "loss" && (t.side !== "SELL" || (Number(t.pnl) || 0) >= 0)) return false;
+    if (tfState.reason !== "all" && reasonGroup(t.reason) !== tfState.reason) return false;
+    if (q && !String(t.symbol || "").toLowerCase().includes(q) && !String(t.mint || "").toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const filtSt = sumStats(filtered.filter((t) => t.side === "SELL"), s.solUsd);
+  const hasUsd = !!s.solUsd;
+  const sumCard = (label, st, sub) => `
+    <div class="tf-box">
+      <div class="k">${label}</div>
+      <div class="v ${st.n ? updn(st.sol) : ""}">${st.n ? fmtSignedUsd(st.usd, hasUsd) : "—"}</div>
+      <div class="s">${st.n ? `${st.sol >= 0 ? "+" : ""}${st.sol.toFixed(3)} SOL · ${st.wins}/${st.n} (${st.winPct.toFixed(0)}%)` : sub}</div>
+    </div>`;
+  $("tradeSummary").innerHTML = [
+    sumCard("قازانجی ئەمڕۆ", todaySt, "ئەمڕۆ فرۆشتن نەبووە"),
+    sumCard("قازانجی دوێنێ", yestSt, "دوێنێ فرۆشتن نەبووە"),
+    sumCard(tfState.date ? `فلتەر (${tfState.date})` : "قازانجی فلتەرکراو", filtSt, "هیچ فرۆشتنێک نییە"),
+    `<div class="tf-box">
+      <div class="k">وردەکاری فلتەر</div>
+      <div class="v ${filtSt.n ? updn(filtSt.avgUsd) : ""}">${filtSt.n && hasUsd ? `تێکڕا ${fmtSignedUsd(filtSt.avgUsd, true)}` : "—"}</div>
+      <div class="s">${filtSt.n && hasUsd ? `باشترین ${fmtSignedUsd(filtSt.bestUsd, true)} · خراپترین ${fmtSignedUsd(filtSt.worstUsd, true)}` : `${filtered.length} مامەڵە`}</div>
+    </div>`,
+  ].join("");
+
+  const days = [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  $("dailyStrip").innerHTML = days.length ? days.map(([d, list]) => {
+    const st = sumStats(list, s.solUsd);
+    const label = d === today ? `${d} (ئەمڕۆ)` : d === yesterday ? `${d} (دوێنێ)` : d;
+    return `<div class="day-chip ${tfState.date === d ? "on" : ""}" data-day="${d}" title="کلیک بکە بۆ بینینی مامەڵەکانی ئەم ڕۆژە">
+      <div class="d">${label}</div>
+      <div class="p ${updn(st.sol)}">${fmtSignedUsd(st.usd, hasUsd)}</div>
+      <div class="m">${st.wins}/${st.n} Win (${st.winPct.toFixed(0)}%) · ${st.sol >= 0 ? "+" : ""}${st.sol.toFixed(2)} SOL</div>
+    </div>`;
+  }).join("") : "";
+
+  $("tcount").textContent = trades.length ? `(${filtered.length} لە ${trades.length})` : "";
+  const shown = filtered.slice(0, tfState.limit);
+  $("trades").innerHTML = shown.length ? shown.map((t) => `
+    <tr class="trade ${t.mint === selected ? "sel" : ""}" data-mint="${esc(t.mint)}" title="کلیک بکە بۆ چارت و زانیاری"><td class="ltr">${tradeTime(t.t, today)}</td><td><b>${esc(t.symbol)}</b></td><td class="spark">${spark(t)}</td>
+    <td>${t.live ? '<span class="tag t-LIVE">LIVE</span>' : ""}<span class="tag t-${t.side}">${t.side === "BUY" ? "کڕین" : "فرۆشتن"}</span></td>
+    <td class="ltr" title="${fx(t.sol, 4)} SOL">${fU(t.sol, t.solUsd)}</td>
+    <td class="ltr ${t.pnl > 0 ? "up" : t.pnl < 0 ? "down" : ""}">${t.pnl == null ? "—" : fUs(t.pnl, t.solUsd)}</td>
+    <td style="font-size:11.5px;color:var(--muted);direction:ltr">${esc(t.reason)}${t.sig ? ` · <a href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">tx</a>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="empty">هیچ مامەڵەیەک لەم فلتەرەدا نییە</td></tr>`;
+}
+
+$("tfPeriod").onchange = (e) => { tfState.period = e.target.value; tfState.date = ""; $("tfDate").value = ""; if (last) renderTrades(last); };
+$("tfDate").onchange = (e) => { tfState.date = e.target.value; if (e.target.value) { tfState.period = "all"; $("tfPeriod").value = "all"; } if (last) renderTrades(last); };
+$("tfSide").onchange = (e) => { tfState.side = e.target.value; if (last) renderTrades(last); };
+$("tfMode").onchange = (e) => { tfState.mode = e.target.value; if (last) renderTrades(last); };
+$("tfReason").onchange = (e) => { tfState.reason = e.target.value; if (last) renderTrades(last); };
+$("tfQuery").oninput = (e) => { tfState.query = e.target.value; if (last) renderTrades(last); };
+$("tfLimit").onchange = (e) => { tfState.limit = Number(e.target.value) || 50; if (last) renderTrades(last); };
+$("tfReset").onclick = () => {
+  Object.assign(tfState, { period: "all", date: "", side: "all", mode: "all", reason: "all", query: "", limit: 50 });
+  $("tfPeriod").value = "all"; $("tfDate").value = ""; $("tfSide").value = "all"; $("tfMode").value = "all";
+  $("tfReason").value = "all"; $("tfQuery").value = ""; $("tfLimit").value = "50";
+  if (last) renderTrades(last);
+};
+$("dailyStrip").onclick = (e) => {
+  const chip = e.target.closest("[data-day]");
+  if (!chip) return;
+  const d = chip.dataset.day;
+  tfState.date = tfState.date === d ? "" : d;
+  $("tfDate").value = tfState.date;
+  if (tfState.date) { tfState.period = "all"; $("tfPeriod").value = "all"; }
+  if (last) renderTrades(last);
+};
+
 window.addEventListener("resize", () => last && render(last));
 refresh(); setInterval(refresh, 1500);
 </script>
