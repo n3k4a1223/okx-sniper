@@ -129,7 +129,7 @@ function save() {
   for (const t of tokens.values()) if (t.position || (t.soldAt && Date.now() - t.soldAt < AFTER_SALE_MS + 10000)) archive(t);
   saveCharts();
 }
-setInterval(save, 5000);
+if (!process.env.VERCEL) setInterval(save, 5000);
 
 function reject(t, why) {
   if (t.status === "rejected") return null;
@@ -139,12 +139,18 @@ function reject(t, why) {
 }
 
 // ---------------- feed: PumpPortal websocket (one connection, as PumpPortal asks) ----------------
-let wsStatus = "connecting", wsBackoff = 1000;
+let wsStatus = "connecting", wsBackoff = 1000, activeWs = null;
 function connectFeed() {
+  if (activeWs && (activeWs.readyState === 0 || activeWs.readyState === 1)) return;
   const ws = new WebSocket("wss://pumpportal.fun/api/data");
+  activeWs = ws;
   ws.onopen = () => { wsStatus = "connected"; wsBackoff = 1000; ws.send(JSON.stringify({ method: "subscribeNewToken" })); };
   ws.onmessage = (e) => { try { onCreate(JSON.parse(e.data)); } catch { /* ignore */ } };
-  ws.onclose = () => { wsStatus = "reconnecting"; setTimeout(connectFeed, wsBackoff); wsBackoff = Math.min(wsBackoff * 2, 30000); };
+  ws.onclose = () => {
+    if (activeWs === ws) activeWs = null;
+    wsStatus = "reconnecting";
+    if (!process.env.VERCEL) { setTimeout(connectFeed, wsBackoff); wsBackoff = Math.min(wsBackoff * 2, 30000); }
+  };
   ws.onerror = () => { wsStatus = "error"; };
 }
 
@@ -429,8 +435,8 @@ function log(t, side, price, solAmt, pnl, reason, sig, live, extra = {}) {
 }
 
 // ---------------- loops ----------------
-let lastErrSeen = null, lastErrAt = 0;
-async function tick() {
+let lastErrSeen = null, lastErrAt = 0, lastSlowAt = 0, pumping = null;
+async function tickStep() {
   try {
     await updateCurves();
     // an error stays on the dashboard for 60s, then disappears if things work again
@@ -440,10 +446,10 @@ async function tick() {
       if (t.position) {
         if (t.position.live !== state.liveMode) continue; // a position is closed by the mode that opened it
         const why = checkExit(t);
-        if (why) sell(t, why);
+        if (why) await sell(t, why);
       } else {
         const why = checkFirstBuyer(t) || checkEntry(t);
-        if (why && state.running) tryBuy(t, why);
+        if (why && state.running) await tryBuy(t, why);
       }
     }
   } catch (e) {
@@ -453,6 +459,9 @@ async function tick() {
   }
   const cutoff = Date.now() - 15 * 60000; // forget old tokens
   for (const [m, t] of tokens) if (!t.position && t.created < cutoff) tokens.delete(m);
+}
+async function tick() {
+  await tickStep();
   setTimeout(tick, Math.max(500, state.settings.pollMs));
 }
 
@@ -468,13 +477,32 @@ async function fastLoop() {
   setTimeout(fastLoop, Math.max(250, state.settings.fastPollMs));
 }
 
-async function slowLoop() {
+async function slowStep() {
+  lastSlowAt = Date.now();
   try {
     const j = await (await fetch("https://lite-api.jup.ag/price/v3?ids=" + sol.SOL_MINT, { signal: AbortSignal.timeout(8000) })).json();
     if (j[sol.SOL_MINT]) state.solUsd = j[sol.SOL_MINT].usdPrice;
   } catch { /* keep last */ }
   if (sol.available()) { try { state.wallet = { sol: await sol.solBalance() }; } catch { /* ignore */ } }
+}
+async function slowLoop() {
+  await slowStep();
   setTimeout(slowLoop, 30000);
+}
+
+// On Vercel Functions, CPU freezes between HTTP requests; pump the WebSocket + curves during each dashboard poll.
+function vercelPump() {
+  if (!pumping) {
+    pumping = (async () => {
+      connectFeed();
+      const jobs = [new Promise((r) => setTimeout(r, tokens.size ? 550 : 1000))];
+      if (!state.solUsd || Date.now() - lastSlowAt > 30000) jobs.push(slowStep());
+      await Promise.all(jobs);
+      await tickStep();
+      save();
+    })().finally(() => { pumping = null; });
+  }
+  return pumping;
 }
 
 // ---------------- http ----------------
@@ -513,6 +541,7 @@ const requestHandler = async (req, res) => {
     return json(res, 200, { token: c, trades: state.trades.filter((x) => x.mint === mint) });
   }
   if (p === "/api/state" && req.method === "GET") {
+    if (process.env.VERCEL) await vercelPump();
     const all = [...tokens.values()].sort((a, b) => b.created - a.created);
     const open = all.filter((t) => t.position);
     const held = open.filter((t) => !t.position.live).reduce((a, t) => a + t.position.amount * (t.price || t.position.entry), 0);
@@ -606,7 +635,8 @@ let startPromise = null;
 function ensureStarted() {
   if (!startPromise) {
     startPromise = Promise.all([sol.init(), gmgn.init()]).then(() => {
-      connectFeed(); tick(); slowLoop(); fastLoop();
+      connectFeed();
+      if (!process.env.VERCEL) { tick(); slowLoop(); fastLoop(); }
     });
   }
   return startPromise;
