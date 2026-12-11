@@ -3,7 +3,7 @@
   "framework": null,
   "fluid": true,
   "regions": ["fra1"],
-  "buildCommand": "mkdir -p dist-empty",
+  "buildCommand": "mkdir -p dist-empty && echo 'User-agent: *' > dist-empty/robots.txt && echo 'Disallow: /' >> dist-empty/robots.txt",
   "outputDirectory": "dist-empty",
   "functions": {
     "api/index.js": {
