@@ -8,8 +8,15 @@
 // Run: node server.js   then open http://localhost:3000
 
 const http = require("http");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+if (!process.env.VERCEL && !process.env.BLOB_READ_WRITE_TOKEN && fs.existsSync(path.join(__dirname, ".env.local"))) {
+  for (const line of fs.readFileSync(path.join(__dirname, ".env.local"), "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*BLOB_READ_WRITE_TOKEN\s*=\s*(.*)\s*$/);
+    if (m) process.env.BLOB_READ_WRITE_TOKEN = m[1].replace(/^["']|["']$/g, "");
+  }
+}
 const unwrapMod = (m) => (m && typeof m === "object" && m.default && Object.keys(m).length === 1 ? m.default : m);
 const sol = unwrapMod(require("./solana"));
 const gmgn = unwrapMod(require("./gmgn"));
@@ -121,9 +128,10 @@ function saveCharts(force) {
 for (const t of state.positions || []) tokens.set(t.mint, t);
 let recentNames = new Map(state.recentNames || []), recentDevs = new Map(state.recentDevs || []);
 
-// ---- Vercel: the function's disk is temporary, so state + charts are kept in a private Vercel Blob store ----
-const USE_BLOB = !!process.env.VERCEL;
-let blobLib = null;
+// ---- Shared Vercel Blob sync: keeps localhost and Vercel on the exact same data ----
+const USE_BLOB = !!(process.env.VERCEL || process.env.BLOB_READ_WRITE_TOKEN);
+const INSTANCE_ID = crypto.randomBytes(6).toString("hex");
+let blobLib = null, lastBlobSyncAt = 0, remoteActiveUntil = 0;
 const blob = () => (blobLib ||= require("@vercel/blob"));
 async function blobRead(name) {
   const r = await blob().get(name, { access: "private", useCache: false });
@@ -133,21 +141,45 @@ async function blobRead(name) {
 async function blobWrite(name, data) {
   await blob().put(name, JSON.stringify(data), { access: "private", allowOverwrite: true, addRandomSuffix: false, contentType: "application/json" });
 }
+function applyBlobSnapshot(saved, ch) {
+  if (saved) {
+    const curSolUsd = state.solUsd, curWallet = state.wallet;
+    applySaved(saved);
+    if (!state.solUsd && curSolUsd) state.solUsd = curSolUsd;
+    if (!state.wallet && curWallet) state.wallet = curWallet;
+    tokens.clear();
+    for (const t of state.positions || []) tokens.set(t.mint, t);
+    recentNames = new Map(state.recentNames || []); recentDevs = new Map(state.recentDevs || []);
+  }
+  if (ch) charts = new Map(ch);
+  lastBlobSig = blobSig();
+  lastSeenSaved = state.stats.seen || 0;
+}
 async function loadFromBlob() {
   try {
     const [saved, ch] = await Promise.all([blobRead("sniper.json"), blobRead("charts.json")]);
-    if (saved) {
-      applySaved(saved);
-      tokens.clear();
-      for (const t of state.positions || []) tokens.set(t.mint, t);
-      recentNames = new Map(state.recentNames || []); recentDevs = new Map(state.recentDevs || []);
-    }
-    if (ch) charts = new Map(ch);
-    lastBlobSig = blobSig();
+    applyBlobSnapshot(saved, ch);
+    lastBlobSyncAt = Date.now();
   } catch (e) { console.error("Blob load failed:", e.message); }
 }
-// only upload when something that matters changed (trades, balance, settings, start/stop, positions)
-let lastBlobSig = null, blobSavedAt = 0, blobSaving = null;
+async function syncFromBlobIfRemoteActive() {
+  if (!USE_BLOB || Date.now() - lastBlobSyncAt < 8000) return Date.now() < remoteActiveUntil;
+  lastBlobSyncAt = Date.now();
+  try {
+    const saved = await blobRead("sniper.json");
+    if (saved && saved.writer && saved.writer !== INSTANCE_ID && Date.now() - (saved.updatedAt || 0) < 35000) {
+      remoteActiveUntil = Date.now() + 15000;
+      const needCharts = saved.trades && state.trades && (saved.trades.length !== state.trades.length || (saved.trades[0] && saved.trades[0].t) !== (state.trades[0] && state.trades[0].t));
+      const ch = needCharts ? await blobRead("charts.json") : null;
+      applyBlobSnapshot(saved, ch);
+      return true;
+    }
+    remoteActiveUntil = 0;
+  } catch (e) { console.error("Blob sync check failed:", e.message); }
+  return false;
+}
+// only upload when something that matters changed (or every 20s while actively seeing new coins)
+let lastBlobSig = null, lastSeenSaved = 0, blobSavedAt = 0, blobSaving = null;
 function blobSig() {
   return JSON.stringify([state.trades.length, state.trades[0] && state.trades[0].t, state.sol, state.running, state.settings,
     [...tokens.values()].filter((t) => t.position).map((t) => t.mint)]);
@@ -156,10 +188,12 @@ function blobSave(force) {
   if (!USE_BLOB || blobSaving) return blobSaving;
   const sig = blobSig(), now = Date.now();
   const changed = sig !== lastBlobSig;
+  const seenMoved = (state.stats.seen || 0) !== lastSeenSaved && now - blobSavedAt >= 20000;
   const hasOpen = [...tokens.values()].some((t) => t.position);
-  if (!force && !changed && !(hasOpen && now - blobSavedAt > 120000)) return null;
-  if (!force && changed && now - blobSavedAt < 3000) return null;
-  lastBlobSig = sig; blobSavedAt = now;
+  if (!force && !changed && !seenMoved && !(hasOpen && now - blobSavedAt > 120000)) return null;
+  if (!force && changed && !seenMoved && now - blobSavedAt < 3000) return null;
+  lastBlobSig = sig; lastSeenSaved = state.stats.seen || 0; blobSavedAt = now;
+  state.updatedAt = now; state.writer = INSTANCE_ID;
   blobSaving = Promise.all([blobWrite("sniper.json", state), blobWrite("charts.json", [...charts])])
     .catch((e) => { console.error("Blob save failed:", e.message); lastBlobSig = null; })
     .finally(() => { blobSaving = null; });
@@ -173,10 +207,12 @@ function save() {
   for (const m of [recentNames, recentDevs]) for (const [k, v] of m) if (v < cut) m.delete(k);
   state.recentNames = [...recentNames]; state.recentDevs = [...recentDevs];
   for (const t of tokens.values()) if (t.position || (t.soldAt && Date.now() - t.soldAt < AFTER_SALE_MS + 10000)) archive(t);
+  if (!process.env.VERCEL) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(STATE_FILE, JSON.stringify(state));
+    saveCharts();
+  }
   if (USE_BLOB) return blobSave();
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STATE_FILE, JSON.stringify(state));
-  saveCharts();
 }
 if (!process.env.VERCEL) setInterval(save, 5000);
 
@@ -543,6 +579,11 @@ async function slowLoop() {
 function vercelPump() {
   if (!pumping) {
     pumping = (async () => {
+      const remoteActive = await syncFromBlobIfRemoteActive();
+      if (remoteActive) {
+        if (!state.solUsd || Date.now() - lastSlowAt > 30000) await slowStep();
+        return;
+      }
       connectFeed();
       const jobs = [new Promise((r) => setTimeout(r, tokens.size ? 550 : 1000))];
       if (!state.solUsd || Date.now() - lastSlowAt > 30000) jobs.push(slowStep());
@@ -692,12 +733,13 @@ function ensureStarted() {
 }
 
 if (require.main === module) {
-  Promise.all([sol.init(), gmgn.init()]).then(() => {
+  Promise.all([sol.init(), gmgn.init(), USE_BLOB ? loadFromBlob() : null]).then(() => {
     startPromise = Promise.resolve();
     server.listen(PORT, HOST, () => {
       console.log(`Sniper dashboard: http://${HOST}:${PORT}`);
       console.log(sol.available() ? `Live wallet: ${sol.info().address}` : `Live trading off: ${sol.info().setupError}`);
       console.log(gmgn.info().available ? "GMGN stats: on" : `GMGN stats off: ${gmgn.info().setupError}`);
+      console.log(USE_BLOB ? "Sync: Vercel Blob ON" : "Sync: local disk only");
       connectFeed(); tick(); slowLoop(); fastLoop();
     });
   });
