@@ -733,13 +733,14 @@ function ensureStarted() {
 }
 
 if (require.main === module) {
-  Promise.all([sol.init(), gmgn.init(), USE_BLOB ? loadFromBlob() : null]).then(() => {
+  Promise.all([sol.init(), gmgn.init()]).then(async () => {
     startPromise = Promise.resolve();
+    if (USE_BLOB) await blobSave(true);
     server.listen(PORT, HOST, () => {
       console.log(`Sniper dashboard: http://${HOST}:${PORT}`);
       console.log(sol.available() ? `Live wallet: ${sol.info().address}` : `Live trading off: ${sol.info().setupError}`);
       console.log(gmgn.info().available ? "GMGN stats: on" : `GMGN stats off: ${gmgn.info().setupError}`);
-      console.log(USE_BLOB ? "Sync: Vercel Blob ON" : "Sync: local disk only");
+      console.log(USE_BLOB ? "Sync: localhost -> Vercel Blob ON" : "Sync: local disk only");
       connectFeed(); tick(); slowLoop(); fastLoop();
     });
   });
